@@ -1,0 +1,1149 @@
+openapi: 3.1.0
+info:
+  title: Account Service API
+  version: 1.0.0
+  description: >-
+    REST API for managing organizations, products, and organization-product
+    assignments.
+servers:
+  - url: /api/v1
+    description: Account Service API v1
+tags:
+  - name: Organizations
+    description: Organization registration, lookup, and status management.
+  - name: Organization Products
+    description: Product assignments and their validity periods for organizations.
+  - name: Products
+    description: Product catalog management.
+paths:
+  /organizations:
+    post:
+      tags:
+        - Organizations
+      operationId: createOrganization
+      summary: Create an organization
+      description: >-
+        Creates an organization with an initial status of ACTIVE. The client
+        cannot set the status. The identifier must be unique across all
+        organizations. The service generates the organization UUID and
+        timestamps.
+      requestBody:
+        required: true
+        description: Organization business identifier and legal name.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrganizationRequest'
+            example:
+              identifier: IT-ORG-2026-001
+              legalName: Acme Italia S.r.l.
+      responses:
+        '201':
+          description: Organization created.
+          headers:
+            Location:
+              description: URI of the created organization.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateOrganizationResponse'
+              example:
+                id: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                identifier: IT-ORG-2026-001
+                legalName: Acme Italia S.r.l.
+                status: ACTIVE
+                createdAt: '2026-12-12T10:15:30Z'
+                updatedAt: '2026-12-12T10:15:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+        - Organizations
+      operationId: listOrganizations
+      summary: List organizations
+      description: >-
+        Returns a paginated list of organizations. The identifier filter is an
+        exact match. When status and identifier are both supplied, both filters
+        are applied. Page numbering is zero-based.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - $ref: '#/components/parameters/OrganizationStatusFilter'
+        - $ref: '#/components/parameters/OrganizationIdentifierFilter'
+      responses:
+        '200':
+          description: A page of organizations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationCollectionResponse'
+              example:
+                items:
+                  - id: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    identifier: IT-ORG-2026-001
+                    legalName: Acme Italia S.r.l.
+                    status: ACTIVE
+                    createdAt: '2026-12-12T10:15:30Z'
+                    updatedAt: '2026-12-12T10:15:30Z'
+                page: 0
+                size: 20
+                totalElements: 1
+                totalPages: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /organizations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationResourceId'
+    get:
+      tags:
+        - Organizations
+      operationId: getOrganization
+      summary: Get an organization
+      description: Retrieves one organization by its UUID.
+      responses:
+        '200':
+          description: The requested organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+              example:
+                id: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                identifier: IT-ORG-2026-001
+                legalName: Acme Italia S.r.l.
+                status: ACTIVE
+                createdAt: '2026-12-12T10:15:30Z'
+                updatedAt: '2026-12-12T10:15:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /organizations/{id}/status:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationResourceId'
+    patch:
+      tags:
+        - Organizations
+      operationId: updateOrganizationStatus
+      summary: Update an organization's status
+      description: >-
+        Sets the organization status to ACTIVE or SUSPENDED. Repeating a
+        request with the current status is idempotent and does not cause
+        additional domain changes. Suspending an organization does not disable
+        any of its product assignments.
+      requestBody:
+        required: true
+        description: The target organization status.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationStatusRequest'
+            example:
+              status: SUSPENDED
+      responses:
+        '200':
+          description: The organization with its current status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateOrganizationStatusResponse'
+              example:
+                id: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                identifier: IT-ORG-2026-001
+                legalName: Acme Italia S.r.l.
+                status: SUSPENDED
+                createdAt: '2026-12-12T10:15:30Z'
+                updatedAt: '2026-12-12T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /organizations/{organizationId}/products:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+    get:
+      tags:
+        - Organization Products
+      operationId: listOrganizationProducts
+      summary: List an organization's product assignments
+      description: >-
+        Returns all product assignments for the organization, including both
+        ENABLED and DISABLED assignments. An ENABLED assignment is usable only
+        while the organization is ACTIVE and the current date is within the
+        inclusive startDate/endDate period. A null endDate means there is no
+        expiry. Suspending an organization does not change assignment status.
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: >-
+            Filter assignments by status. When omitted, both ENABLED and
+            DISABLED assignments are returned.
+          schema:
+            $ref: '#/components/schemas/OrganizationProductStatus'
+      responses:
+        '200':
+          description: The organization's product assignments.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProductCollectionResponse'
+              example:
+                items:
+                  - id: 7a72b2c9-68c5-4710-a0da-f4cf18996253
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    productName: SCONTRINA
+                    status: ENABLED
+                    startDate: '2026-12-12'
+                    endDate: null
+                    createdAt: '2026-12-12T10:20:00Z'
+                    updatedAt: '2026-12-12T10:20:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /organizations/{organizationId}/products/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProductId'
+    put:
+      tags:
+        - Organization Products
+      operationId: enableOrganizationProduct
+      summary: Enable or update a product assignment
+      description: >-
+        Creates the assignment if none exists, re-enables it if DISABLED, or
+        updates its validity period if it is already ENABLED. An already
+        ENABLED assignment with the same dates is left unchanged. The operation
+        is idempotent for the same organization, product, and dates. startDate
+        and endDate are inclusive; endDate may be null for no expiry and, when
+        present, must be strictly after startDate. Enabling is allowed while
+        the organization is SUSPENDED, but the product is not usable until the
+        organization is ACTIVE and the assignment is temporally valid.
+      requestBody:
+        required: true
+        description: Inclusive validity period for the assignment.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnableProductRequest'
+            example:
+              startDate: '2026-12-12'
+              endDate: null
+      responses:
+        '200':
+          description: A new organization-product assignment was created or the existing assignment was re-enabled, updated, or unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnableProductResponse'
+              examples:
+                reEnabled:
+                  summary: A disabled assignment was re-enabled.
+                  value:
+                    id: 7a72b2c9-68c5-4710-a0da-f4cf18996253
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    productName: SCONTRINA
+                    status: ENABLED
+                    startDate: '2026-12-12'
+                    endDate: null
+                    createdAt: '2026-12-01T09:00:00Z'
+                    updatedAt: '2026-12-12T10:20:00Z'
+                updated:
+                  summary: The period of an enabled assignment was updated.
+                  value:
+                    id: 7a72b2c9-68c5-4710-a0da-f4cf18996253
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    productName: SCONTRINA
+                    status: ENABLED
+                    startDate: '2026-12-12'
+                    endDate: '2027-12-11'
+                    createdAt: '2026-12-01T09:00:00Z'
+                    updatedAt: '2026-12-12T10:20:00Z'
+                unchanged:
+                  summary: The enabled assignment already has the requested dates.
+                  value:
+                    id: 7a72b2c9-68c5-4710-a0da-f4cf18996253
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    productName: SCONTRINA
+                    status: ENABLED
+                    startDate: '2026-12-12'
+                    endDate: null
+                    createdAt: '2026-12-12T10:20:00Z'
+                    updatedAt: '2026-12-12T10:20:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags:
+        - Organization Products
+      operationId: disableOrganizationProduct
+      summary: Disable a product assignment
+      description: >-
+        Disables the assignment without physically deleting it. For an ENABLED
+        assignment, endDate is set to the current date. Repeating the request,
+        or deleting an assignment that does not exist while both referenced
+        resources exist, returns 204 without further domain changes. If either
+        the organization or product does not exist, the response is 404. If an
+        ENABLED assignment has a future startDate, the request is rejected with
+        409 so that endDate is not set earlier than startDate. The date used as
+        the current date follows the service's configured calendar; its
+        timezone is not specified by this contract.
+      responses:
+        '204':
+          description: Assignment disabled, already disabled, or absent.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /products:
+    post:
+      tags:
+        - Products
+      operationId: createProduct
+      summary: Create a product
+      description: >-
+        Creates a product in the catalog. The service generates the product
+        UUID. Product names are unique and are not used as resource identifiers
+        in URLs. Initial products such as SCONTRINA and CRM may also be
+        provisioned outside this API.
+      requestBody:
+        required: true
+        description: Product name and description. The description property is required but may be null.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductRequest'
+            example:
+              name: SCONTRINA
+              description: null
+      responses:
+        '201':
+          description: Product created.
+          headers:
+            Location:
+              description: URI of the created product.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateProductResponse'
+              example:
+                id: 8f49f534-3e89-40f3-9359-c731b40d6554
+                name: SCONTRINA
+                description: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+        - Products
+      operationId: listProducts
+      summary: List products
+      description: >-
+        Returns a paginated list of products. Page numbering is zero-based.
+        Product names are returned as data and are not resource identifiers.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of products.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductCollectionResponse'
+              example:
+                items:
+                  - id: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    name: SCONTRINA
+                    description: null
+                  - id: 3b72a4f6-ecf5-4c77-9ac9-fab0d84744f1
+                    name: CRM
+                    description: null
+                page: 0
+                size: 20
+                totalElements: 2
+                totalPages: 1
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /products/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ProductResourceId'
+    get:
+      tags:
+        - Products
+      operationId: getProduct
+      summary: Get a product
+      description: Retrieves one product by its UUID.
+      responses:
+        '200':
+          description: The requested product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductResponse'
+              example:
+                id: 8f49f534-3e89-40f3-9359-c731b40d6554
+                name: SCONTRINA
+                description: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+        - Products
+      operationId: updateProduct
+      summary: Replace a product
+      description: >-
+        Replaces the product's mutable fields. Both name and description must
+        be supplied; description may be null. The UUID is immutable and is
+        supplied only in the path. The name must remain unique: using a name
+        assigned to a different product returns 409. Keeping the current name
+        is allowed.
+      requestBody:
+        required: true
+        description: Complete representation of the product's mutable fields.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductRequest'
+            example:
+              name: SCONTRINA
+              description: null
+      responses:
+        '200':
+          description: Product updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateProductResponse'
+              example:
+                id: 8f49f534-3e89-40f3-9359-c731b40d6554
+                name: SCONTRINA
+                description: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+        - Products
+      operationId: deleteProduct
+      summary: Delete a product
+      description: Deletes a product only when no organization-product assignment references it, including disabled assignments.
+      responses:
+        '204':
+          description: Product deleted.
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Zero-based page index. Defaults to 0.
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+      example: 0
+    PageSize:
+      name: size
+      in: query
+      required: false
+      description: Number of items per page. Defaults to 20 and must not exceed 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+      example: 20
+    OrganizationId:
+      name: organizationId
+      in: path
+      required: true
+      description: UUID of the organization.
+      schema:
+        type: string
+        format: uuid
+      example: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+    OrganizationResourceId:
+      name: id
+      in: path
+      required: true
+      description: UUID of the organization.
+      schema:
+        type: string
+        format: uuid
+      example: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      description: UUID of the product.
+      schema:
+        type: string
+        format: uuid
+      example: 8f49f534-3e89-40f3-9359-c731b40d6554
+    ProductResourceId:
+      name: id
+      in: path
+      required: true
+      description: UUID of the product. Product names must not be used in place of this UUID.
+      schema:
+        type: string
+        format: uuid
+      example: 8f49f534-3e89-40f3-9359-c731b40d6554
+    OrganizationStatusFilter:
+      name: status
+      in: query
+      required: false
+      description: Filter organizations by status.
+      schema:
+        $ref: '#/components/schemas/OrganizationStatus'
+      example: ACTIVE
+    OrganizationIdentifierFilter:
+      name: identifier
+      in: query
+      required: false
+      description: Exact-match filter for the unique organization business identifier.
+      schema:
+        type: string
+        maxLength: 255
+      example: IT-ORG-2026-001
+  responses:
+    BadRequest:
+      description: The request is malformed or contains invalid values.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            invalidRequest:
+              summary: Request validation failed.
+              value:
+                type: https://api.example.com/problems/invalid-request
+                title: Invalid request
+                status: 400
+                detail: One or more request values are invalid.
+                instance: /api/v1/organizations
+                traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+                validationErrors:
+                  - field: identifier
+                    code: maxLength
+                    message: Must contain at most 255 characters.
+    NotFound:
+      description: The requested resource does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            resourceNotFound:
+              summary: Organization, product, or referenced resource not found.
+              value:
+                type: https://api.example.com/problems/not-found
+                title: Resource not found
+                status: 404
+                detail: The requested resource was not found.
+                instance: /api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+    Conflict:
+      description: The request conflicts with the current resource state or a uniqueness constraint.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            conflict:
+              summary: Duplicate value, invalid state transition, or existing association.
+              value:
+                type: https://api.example.com/problems/conflict
+                title: Conflict
+                status: 409
+                detail: The requested operation conflicts with the current state.
+                instance: /api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
+                traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+  schemas:
+    OrganizationStatus:
+      type: string
+      description: >-
+        Organization lifecycle status. ACTIVE organizations may use enabled
+        products when their assignment validity period is current. SUSPENDED
+        organizations cannot use products, but their assignments remain
+        unchanged.
+      enum:
+        - ACTIVE
+        - SUSPENDED
+      example: ACTIVE
+    OrganizationProductStatus:
+      type: string
+      description: Assignment state. DISABLED assignments are retained and are not usable.
+      enum:
+        - ENABLED
+        - DISABLED
+      example: ENABLED
+    CreateOrganizationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - identifier
+        - legalName
+      properties:
+        identifier:
+          type: string
+          maxLength: 255
+          description: Unique business identifier for the organization.
+          example: IT-ORG-2026-001
+        legalName:
+          type: string
+          maxLength: 255
+          description: Unique legal name of the organization.
+          example: Acme Italia S.r.l.
+    CreateOrganizationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - identifier
+        - legalName
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Service-generated organization identifier.
+        identifier:
+          type: string
+          maxLength: 255
+          description: Unique business identifier for the organization.
+        legalName:
+          type: string
+          maxLength: 255
+          description: Legal name of the organization.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/OrganizationStatus'
+          description: Initial status, always ACTIVE.
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the organization was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest organization change.
+    OrganizationResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - identifier
+        - legalName
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organization identifier.
+        identifier:
+          type: string
+          maxLength: 255
+          description: Unique business identifier for the organization.
+        legalName:
+          type: string
+          maxLength: 255
+          description: Legal name of the organization.
+        status:
+          $ref: '#/components/schemas/OrganizationStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the organization was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest organization change.
+    OrganizationListItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - identifier
+        - legalName
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organization identifier.
+        identifier:
+          type: string
+          maxLength: 255
+          description: Unique business identifier for the organization.
+        legalName:
+          type: string
+          maxLength: 255
+          description: Legal name of the organization.
+        status:
+          $ref: '#/components/schemas/OrganizationStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the organization was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest organization change.
+    UpdateOrganizationStatusRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/OrganizationStatus'
+    UpdateOrganizationStatusResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - identifier
+        - legalName
+        - status
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organization identifier.
+        identifier:
+          type: string
+          maxLength: 255
+          description: Unique business identifier for the organization.
+        legalName:
+          type: string
+          maxLength: 255
+          description: Legal name of the organization.
+        status:
+          $ref: '#/components/schemas/OrganizationStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the organization was created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest organization change.
+    OrganizationCollectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        items:
+          type: array
+          description: Organizations on this page.
+          items:
+            $ref: '#/components/schemas/OrganizationListItem'
+        page:
+          type: integer
+          minimum: 0
+          description: Zero-based page index returned.
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Requested page size.
+        totalElements:
+          type: integer
+          minimum: 0
+          description: Total number of organizations matching the filters.
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Total number of pages matching the filters.
+    EnableProductRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - startDate
+      properties:
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first date on which the assignment is valid.
+          example: '2026-12-12'
+        endDate:
+          type:
+            - string
+            - 'null'
+          format: date
+          description: >-
+            Inclusive final date on which the assignment is valid. Null means
+            that the assignment has no expiry. When non-null, this date must be
+            strictly after startDate.
+          example: null
+    EnableProductResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - productId
+        - productName
+        - status
+        - startDate
+        - endDate
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organization-product assignment identifier.
+        organizationId:
+          type: string
+          format: uuid
+          description: UUID of the organization.
+        productId:
+          type: string
+          format: uuid
+          description: UUID of the product.
+        productName:
+          type: string
+          maxLength: 255
+          description: Product name associated with productId.
+          example: SCONTRINA
+        status:
+          type: string
+          const: ENABLED
+          description: The assignment is enabled after this operation.
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first date on which the assignment is valid.
+        endDate:
+          type:
+            - string
+            - 'null'
+          format: date
+          description: Inclusive final date, or null when there is no expiry.
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the assignment was first created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest assignment change.
+    OrganizationProductResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - productId
+        - productName
+        - status
+        - startDate
+        - endDate
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Organization-product assignment identifier.
+        organizationId:
+          type: string
+          format: uuid
+          description: UUID of the organization.
+        productId:
+          type: string
+          format: uuid
+          description: UUID of the product.
+        productName:
+          type: string
+          maxLength: 255
+          description: Product name associated with productId.
+        status:
+          $ref: '#/components/schemas/OrganizationProductStatus'
+        startDate:
+          type: string
+          format: date
+          description: Inclusive first date on which the assignment is valid.
+        endDate:
+          type:
+            - string
+            - 'null'
+          format: date
+          description: Inclusive final date, or null when there is no expiry.
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the assignment was first created.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp of the latest assignment change.
+    OrganizationProductCollectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: All retained assignments for the organization.
+          items:
+            $ref: '#/components/schemas/OrganizationProductResponse'
+    CreateProductRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name. Examples include SCONTRINA and CRM.
+          example: SCONTRINA
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description; the property is required but may be null.
+          example: null
+    CreateProductResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Service-generated product identifier.
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name.
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description, or null when no description is available.
+    ProductResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Product identifier.
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name.
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description, or null when no description is available.
+    ProductListItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Product identifier.
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name.
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description, or null when no description is available.
+    UpdateProductRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - description
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name.
+          example: SCONTRINA
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description; the property is required but may be null.
+          example: null
+    UpdateProductResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Product identifier.
+        name:
+          type: string
+          maxLength: 255
+          description: Unique product code or name.
+        description:
+          type:
+            - string
+            - 'null'
+          description: Product description, or null when no description is available.
+    ProductCollectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - page
+        - size
+        - totalElements
+        - totalPages
+      properties:
+        items:
+          type: array
+          description: Products on this page.
+          items:
+            $ref: '#/components/schemas/ProductListItem'
+        page:
+          type: integer
+          minimum: 0
+          description: Zero-based page index returned.
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Requested page size.
+        totalElements:
+          type: integer
+          minimum: 0
+          description: Total number of products in the catalog.
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Total number of pages in the catalog.
+    ProblemDetails:
+      type: object
+      description: >-
+        Error representation based on RFC 9457 Problem Details. The standard
+        members type, title, status, detail, and instance are supported;
+        traceId and validationErrors are extension members.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI reference identifying the problem type.
+          example: https://api.example.com/problems/invalid-request
+        title:
+          type: string
+          description: Short, human-readable summary of the problem type.
+          example: Invalid request
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: HTTP status code for this occurrence.
+          example: 400
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+        instance:
+          type: string
+          format: uri-reference
+          description: URI reference identifying this specific occurrence.
+        traceId:
+          type: string
+          description: Identifier that can be used to correlate this error with service logs.
+          example: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+        validationErrors:
+          type: array
+          description: Invalid fields and reasons, when the request fails validation.
+          items:
+            $ref: '#/components/schemas/ValidationError'
+      required:
+        - type
+        - title
+        - status
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          type: string
+          description: Name of the request field that failed validation.
+          example: identifier
+        code:
+          type: string
+          description: Machine-readable validation error code.
+          example: maxLength
+        message:
+          type: string
+          description: Human-readable explanation of the validation failure.
+          example: Must contain at most 255 characters.

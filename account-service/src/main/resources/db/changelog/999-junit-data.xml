@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="001-load-test-data" author="antonio.caputo" contextFilter="@junit">
+        <insert tableName="organization">
+            <column name="id" value="f04f0040-5782-4c79-8b64-52406c1a8b2a"/>
+            <column name="identifier" value="IT-ORG-JUNIT-DUPLICATE"/>
+            <column name="legal_name" value="JUnit Seed Organization"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="created_at" valueDate="2026-01-01T00:00:00"/>
+            <column name="updated_at" valueDate="2026-01-01T00:00:00"/>
+        </insert>
+    </changeSet>
+    
+</databaseChangeLog>
