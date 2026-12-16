@@ -6,6 +6,7 @@ import it.aruba.receiptservice.dto.ReceiptNumberCounterDTO;
 import it.aruba.receiptservice.entity.OperationType;
 import it.aruba.receiptservice.entity.ReceiptType;
 import it.aruba.receiptservice.reader.ReceiptNumberCounterReader;
+import it.aruba.receiptservice.service.ReceiptOutboxService;
 import it.aruba.receiptservice.service.ReceiptPersistenceService;
 import it.aruba.receiptservice.writer.IdempotencyWriter;
 import it.aruba.receiptservice.writer.ReceiptLineWriter;
@@ -24,7 +25,7 @@ public class ReceiptPersistenceServiceImpl implements ReceiptPersistenceService 
   private final ReceiptWriter receiptWriter;
   private final ReceiptLineWriter lineWriter;
   private final IdempotencyWriter idempotencyWriter;
-  private final ReceiptOutboxServiceImpl outboxService;
+  private final ReceiptOutboxService outboxService;
 
   @Transactional
   @Override
@@ -47,8 +48,11 @@ public class ReceiptPersistenceServiceImpl implements ReceiptPersistenceService 
     request.setReceiptType(ReceiptType.CANCELLATION);
     ReceiptDTO saved = receiptWriter.save(request, number);
     saved.setLines(lineWriter.saveAll(request.getLines(), saved.getId()));
-    IdempotencyRecordDTO idempotency = idempotencyWriter.save(
-        request.getCancellationIdempotencyRecord(), saved.getId(), OperationType.CANCEL_RECEIPT);
+    IdempotencyRecordDTO idempotency =
+        idempotencyWriter.save(
+            request.getCancellationIdempotencyRecord(),
+            saved.getId(),
+            OperationType.CANCEL_RECEIPT);
     saved.setCancellationIdempotencyRecord(idempotency);
     outboxService.createCancelledEvent(saved);
     return saved;
@@ -65,8 +69,11 @@ public class ReceiptPersistenceServiceImpl implements ReceiptPersistenceService 
   @Transactional
   @Override
   public ReceiptDTO persistCancellationIdempotency(ReceiptDTO cancellation, ReceiptDTO keyRequest) {
-    IdempotencyRecordDTO idempotency = idempotencyWriter.save(
-        keyRequest.getCancellationIdempotencyRecord(), cancellation.getId(), OperationType.CANCEL_RECEIPT);
+    IdempotencyRecordDTO idempotency =
+        idempotencyWriter.save(
+            keyRequest.getCancellationIdempotencyRecord(),
+            cancellation.getId(),
+            OperationType.CANCEL_RECEIPT);
     cancellation.setCancellationIdempotencyRecord(idempotency);
     return cancellation;
   }

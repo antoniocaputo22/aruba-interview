@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="002-seed-products" author="antonio.caputo">
+
+        <insert tableName="product">
+            <column name="id" value="8f49f534-3e89-40f3-9359-c731b40d6554"/>
+            <column name="name" value="SCONTRINA"/>
+            <column name="created_at" valueDate="2026-12-16T00:00:00"/>
+            <column name="updated_at" valueDate="2026-12-16T00:00:00"/>
+        </insert>
+
+        <insert tableName="product">
+            <column name="id" value="3b72a4f6-ecf5-4c77-9ac9-fab0d84744f1"/>
+            <column name="name" value="CRM"/>
+            <column name="created_at" valueDate="2026-12-16T00:00:00"/>
+            <column name="updated_at" valueDate="2026-12-16T00:00:00"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

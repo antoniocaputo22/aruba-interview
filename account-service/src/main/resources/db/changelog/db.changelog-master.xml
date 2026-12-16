@@ -5,5 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
     <include file="db/changelog/001-schema.xml"/>
+    <include file="db/changelog/002-seed-products.xml"/>
+    <include file="db/changelog/003-seed-demo-organization.xml"/>
     <include file="db/changelog/999-junit-data.xml" contextFilter="@junit"/>
 </databaseChangeLog>

@@ -62,6 +62,8 @@ services:
       DB_DIALECT: org.hibernate.dialect.MySQLDialect
       SERVER_PORT: 8080
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SPRING_LIQUIBASE_CONTEXTS: local
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     depends_on:
       mysql:
         condition: service_healthy
