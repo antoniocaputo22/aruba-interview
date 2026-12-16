@@ -11,6 +11,7 @@ import org.mapstruct.Mapping;
 public interface IdempotencyPersistenceMapper {
   @Mapping(target = "receipt", source = "receipt")
   @Mapping(target = "organizationId", source = "dto.organizationId")
+  @Mapping(target = "operationType", source = "operationType")
   @Mapping(target = "id", ignore = true)
   @Mapping(target = "createdAt", ignore = true)
   IdempotencyRecord toEntity(IdempotencyRecordDTO dto, Receipt receipt, OperationType operationType);

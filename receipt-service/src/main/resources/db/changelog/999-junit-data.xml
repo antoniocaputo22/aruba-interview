@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="001-load-junit-receipt-data" author="aruba" contextFilter="@junit">
+        <insert tableName="receipt_number_counter">
+            <column name="id" value="f04f0040-5782-4c79-8b64-52406c1a8b2a"/>
+            <column name="organization_id" value="f04f0040-5782-4c79-8b64-52406c1a8b2b"/>
+            <column name="cash_register_id" value="REG-JUNIT"/>
+            <column name="last_number" valueNumeric="0"/>
+            <column name="created_at" valueDate="2026-01-01T00:00:00"/>
+            <column name="updated_at" valueDate="2026-01-01T00:00:00"/>
+        </insert>
+    </changeSet>
+</databaseChangeLog>

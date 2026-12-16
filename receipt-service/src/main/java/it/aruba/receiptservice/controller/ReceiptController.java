@@ -25,7 +25,16 @@ public class ReceiptController implements ReceiptsApi {
     ReceiptDTO receiptToCancel = receiptMapper.convertToDTO(id, idempotencyKey);
     ReceiptDTO canceledReceipt = receiptService.cancelReceipt(receiptToCancel);
     ReceiptResponse response = receiptMapper.convertToResponse(canceledReceipt);
-    return ResponseEntity.ok(response);
+    if (!canceledReceipt.isCreated()) {
+      return ResponseEntity.ok(response);
+    }
+
+    URI location =
+        ServletUriComponentsBuilder.fromCurrentContextPath()
+            .path("/api/v1/receipts/{id}")
+            .buildAndExpand(response.getId())
+            .toUri();
+    return ResponseEntity.created(location).body(response);
   }
 
   @Override

@@ -4,11 +4,14 @@ import it.aruba.receiptservice.dto.ReceiptDTO;
 import it.aruba.receiptservice.dto.ReceiptLineDTO;
 import it.aruba.receiptservice.entity.IdempotencyRecord;
 import it.aruba.receiptservice.entity.Receipt;
+import it.aruba.receiptservice.entity.ReceiptType;
 import it.aruba.receiptservice.model.CreateReceiptRequest;
 import it.aruba.receiptservice.model.ReceiptLineRequest;
 import it.aruba.receiptservice.model.ReceiptLineResponse;
 import it.aruba.receiptservice.model.ReceiptResponse;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 import org.mapstruct.*;
 
@@ -26,6 +29,12 @@ public interface ReceiptMapper {
   @Mapping(target = "creationIdempotencyRecord.idempotencyKey", source = "idempotencyKey")
   ReceiptDTO convertToDTO(CreateReceiptRequest request, String idempotencyKey);
 
+  @AfterMapping
+  default void setCreationIdempotencyOrganizationId(
+      @MappingTarget ReceiptDTO receipt, CreateReceiptRequest request) {
+    receipt.getCreationIdempotencyRecord().setOrganizationId(request.getOrganizationId());
+  }
+
   @BeanMapping(ignoreByDefault = true)
   @Mapping(target = "id", source = "id")
   @Mapping(target = "cancellationIdempotencyRecord.idempotencyKey", source = "idempotencyKey")
@@ -42,7 +51,10 @@ public interface ReceiptMapper {
   @BeanMapping(ignoreByDefault = true)
   @Mapping(target = "organizationId", source = "receipt.organizationId")
   @Mapping(target = "cashRegisterId", source = "receipt.cashRegisterId")
-  @Mapping(target = "receiptType", constant = "SALE")
+  @Mapping(
+      target = "receiptType",
+      expression =
+          "java(receipt.getReceiptType() == null ? ReceiptType.SALE : receipt.getReceiptType())")
   @Mapping(target = "paymentMethod", source = "receipt.paymentMethod")
   @Mapping(target = "customerName", source = "receipt.customerName")
   @Mapping(target = "subtotal", source = "receipt.subtotal")
@@ -67,11 +79,24 @@ public interface ReceiptMapper {
   @Mapping(target = "subtotal", expression = "java(original.getSubtotal().negate())")
   @Mapping(target = "vatTotal", expression = "java(original.getVatTotal().negate())")
   @Mapping(target = "total", expression = "java(original.getTotal().negate())")
-  @Mapping(target = "lines", source = "original.lines")
+  @Mapping(target = "lines", source = "original.lines", qualifiedByName = "toCancellationLines")
   @Mapping(
       target = "cancellationIdempotencyRecord",
       source = "request.cancellationIdempotencyRecord")
   ReceiptDTO toCancellation(ReceiptDTO original, ReceiptDTO request);
+
+  @Named("toCancellationLines")
+  @IterableMapping(qualifiedByName = "toCancellationLine")
+  List<ReceiptLineDTO> toCancellationLines(List<ReceiptLineDTO> lines);
+
+  @Named("toCancellationLine")
+  @Mapping(target = "id", ignore = true)
+  @Mapping(target = "createdAt", ignore = true)
+  @Mapping(target = "quantity", expression = "java(line.getQuantity().negate())")
+  @Mapping(target = "subtotal", expression = "java(line.getSubtotal().negate())")
+  @Mapping(target = "vatAmount", expression = "java(line.getVatAmount().negate())")
+  @Mapping(target = "total", expression = "java(line.getTotal().negate())")
+  ReceiptLineDTO toCancellationLine(ReceiptLineDTO line);
 
   @Named("convertVatRate")
   default BigDecimal convertVatRate(ReceiptLineRequest.VatRateEnum vatRate) {
@@ -86,7 +111,8 @@ public interface ReceiptMapper {
 
   @Named("convertVatRateEnum")
   default ReceiptLineResponse.VatRateEnum convertVatRate(BigDecimal vatRate) {
-    return ReceiptLineResponse.VatRateEnum.fromValue(vatRate);
+    return ReceiptLineResponse.VatRateEnum.fromValue(
+        vatRate.setScale(0, RoundingMode.UNNECESSARY));
   }
 
   @Mapping(target = "vatTotal", source = "record.receipt.vatTotal")
@@ -105,6 +131,7 @@ public interface ReceiptMapper {
       source = "record",
       conditionExpression =
           "java(it.aruba.receiptservice.entity.OperationType.CREATE_RECEIPT.equals(record.getOperationType()))")
+  @Mapping(target = "id", source = "record.receipt.id")
   @Mapping(
       target = "cancellationIdempotencyRecord",
       source = "record",

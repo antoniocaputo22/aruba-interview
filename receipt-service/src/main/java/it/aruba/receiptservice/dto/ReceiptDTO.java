@@ -1,5 +1,6 @@
 package it.aruba.receiptservice.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import it.aruba.receiptservice.entity.PaymentMethod;
 import it.aruba.receiptservice.entity.ReceiptType;
@@ -35,4 +36,6 @@ public class ReceiptDTO {
   private IdempotencyRecordDTO creationIdempotencyRecord;
   private IdempotencyRecordDTO cancellationIdempotencyRecord;
   private List<ReceiptLineDTO> lines;
+  @JsonIgnore
+  private boolean created;
 }

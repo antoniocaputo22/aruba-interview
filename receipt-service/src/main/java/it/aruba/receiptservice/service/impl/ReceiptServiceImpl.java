@@ -110,13 +110,14 @@ public class ReceiptServiceImpl implements ReceiptService {
     Optional<ReceiptDTO> existingByKey =
         getValidReceiptExistingByKey(original, receiptToCancel.getCancellationIdempotencyRecord());
     if (existingByKey.isPresent()) {
-      return existingByKey.get();
+      return markCancellationCreated(existingByKey.get(), false);
     }
 
     Optional<ReceiptDTO> cancellation =
         receiptReader.findCancellationByOriginalReceiptId(original.getId());
     if (cancellation.isPresent()) {
-      return persistCancellationKey(cancellation.get(), receiptToCancel);
+      return markCancellationCreated(
+          persistCancellationKey(cancellation.get(), receiptToCancel), false);
     }
 
     ReceiptDTO document = receiptMapper.toCancellation(original, receiptToCancel);
@@ -130,18 +131,23 @@ public class ReceiptServiceImpl implements ReceiptService {
       ReceiptDTO original,
       IdempotencyRecordDTO cancellationIdempotencyRecord) {
     try {
-      return persistenceService.persistCancellation(document);
+      return markCancellationCreated(persistenceService.persistCancellation(document), true);
     } catch (DataIntegrityViolationException exception) {
       Optional<ReceiptDTO> winnerByKey =
           getValidReceiptExistingByKey(original, cancellationIdempotencyRecord);
       if (winnerByKey.isPresent()) {
-        return winnerByKey.get();
+        return markCancellationCreated(winnerByKey.get(), false);
       }
       Optional<ReceiptDTO> winner =
           receiptReader.findCancellationByOriginalReceiptId(original.getId());
       if (winner.isEmpty()) throw exception;
-      return persistCancellationKey(winner.get(), receiptToCancel);
+      return markCancellationCreated(persistCancellationKey(winner.get(), receiptToCancel), false);
     }
+  }
+
+  private ReceiptDTO markCancellationCreated(ReceiptDTO cancellation, boolean created) {
+    cancellation.setCreated(created);
+    return cancellation;
   }
 
   private Optional<ReceiptDTO> getValidReceiptExistingByKey(
