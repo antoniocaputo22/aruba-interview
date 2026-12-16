@@ -13,7 +13,7 @@ spring:
       hibernate:
         dialect: ${DB_DIALECT}
         type:
-          preferred_uuid_jdbc_type": CHAR
+          preferred_uuid_jdbc_type: CHAR
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -64,7 +64,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,mappings
+        include: health,info
 server:
   servlet:
     context-path: /account-service/api/v1
