@@ -33,4 +33,4 @@ spring:
 configuration:
   services:
     account:
-      base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8081}
+      base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8080}

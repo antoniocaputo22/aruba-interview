@@ -40,9 +40,9 @@ public class IdempotencyValidator {
     for (ReceiptLineDTO line : receipt.getLines()) {
       ObjectNode requestLine = lines.addObject();
       requestLine.put("description", line.getDescription());
-      requestLine.put("quantity", line.getQuantity());
-      requestLine.put("unitPrice", line.getUnitPrice());
-      requestLine.put("vatRate", line.getVatRate());
+      requestLine.put("quantity", line.getQuantity().stripTrailingZeros());
+      requestLine.put("unitPrice", line.getUnitPrice().stripTrailingZeros());
+      requestLine.put("vatRate", line.getVatRate().stripTrailingZeros());
     }
 
     try {

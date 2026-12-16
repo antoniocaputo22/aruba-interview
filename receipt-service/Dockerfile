@@ -3,6 +3,8 @@ WORKDIR /workspace
 COPY aruba-parent/pom.xml aruba-parent/pom.xml
 COPY receipt-service/pom.xml receipt-service/pom.xml
 COPY receipt-service/src receipt-service/src
+
+RUN mvn -f aruba-parent/pom.xml install -N
 RUN mvn -f receipt-service/pom.xml -DskipTests package
 
 FROM eclipse-temurin:21-jre

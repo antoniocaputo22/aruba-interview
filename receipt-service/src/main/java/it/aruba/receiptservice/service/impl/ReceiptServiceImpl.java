@@ -75,10 +75,12 @@ public class ReceiptServiceImpl implements ReceiptService {
   }
 
   private void calculateLine(ReceiptLineDTO line) {
-    BigDecimal subtotal = line.getQuantity().multiply(line.getUnitPrice());
+    BigDecimal subtotal =
+        line.getQuantity().multiply(line.getUnitPrice()).setScale(2, RoundingMode.HALF_UP);
     BigDecimal vatAmount =
         subtotal.multiply(line.getVatRate()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-    receiptMapper.valorizeCalculateValues(line, subtotal, vatAmount, subtotal.add(vatAmount));
+    BigDecimal total = subtotal.add(vatAmount).setScale(2, RoundingMode.HALF_UP);
+    receiptMapper.valorizeCalculateValues(line, subtotal, vatAmount, total);
   }
 
   private ReceiptDTO createReceiptWithManagedIdempotency(ReceiptDTO receipt) {
