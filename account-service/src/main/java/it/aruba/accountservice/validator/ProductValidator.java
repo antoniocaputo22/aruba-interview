@@ -29,6 +29,12 @@ public class ProductValidator {
     }
   }
 
+  public static void validateProductNameExists(boolean productNotExists, String requestedName) {
+    if (productNotExists) {
+      throw new EntityNotFoundException(EntitiesException.PRODUCT, requestedName);
+    }
+  }
+
   public static void validateProductNameAvailable(
       Optional<ProductDTO> productWithName, UUID productId) {
     if (productWithName.isPresent() && !productWithName.get().getId().equals(productId)) {

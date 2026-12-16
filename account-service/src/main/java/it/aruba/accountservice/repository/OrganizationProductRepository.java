@@ -21,6 +21,22 @@ public interface OrganizationProductRepository
   Optional<OrganizationProduct> findByOrganizationIdAndProductId(
       UUID organizationId, UUID productId);
 
+  boolean existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+      UUID organizationId,
+      String productName,
+      ProductStatus status,
+      LocalDate startDate,
+      LocalDate endDate);
+
+  boolean existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateIsNull(
+      UUID organizationId, String productName, ProductStatus status, LocalDate startDate);
+
+  boolean existsByOrganizationIdAndProductIdAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+      UUID organizationId, UUID productId, ProductStatus status, LocalDate startDate, LocalDate endDate);
+
+  boolean existsByOrganizationIdAndProductIdAndStatusAndStartDateLessThanEqualAndEndDateIsNull(
+      UUID organizationId, UUID productId, ProductStatus status, LocalDate startDate);
+
   @Modifying(clearAutomatically = true, flushAutomatically = true)
   @Query(
       """

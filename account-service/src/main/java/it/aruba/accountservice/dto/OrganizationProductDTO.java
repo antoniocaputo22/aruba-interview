@@ -26,4 +26,6 @@ public class OrganizationProductDTO {
   private LocalDateTime updatedAt;
 
   private boolean sendEvent = false;
+  private boolean enabled;
+  private boolean eligible;
 }

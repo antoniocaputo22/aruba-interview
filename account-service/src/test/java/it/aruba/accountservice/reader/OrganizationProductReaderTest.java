@@ -123,6 +123,53 @@ class OrganizationProductReaderTest {
     assertEquals(id, exception.getRequestId());
   }
 
+  @Test
+  void hasCurrentlyEnabledAssignmentFindsByProductNameWithinInclusiveDates() {
+    UUID organizationId = UUID.randomUUID();
+    String productName = "Reader test product";
+    LocalDate today = LocalDate.now();
+    when(
+            organizationProductRepository
+                .existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                    organizationId, productName, ProductStatus.ENABLED, today, today))
+        .thenReturn(true);
+
+    boolean result =
+        organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, today);
+
+    assertEquals(true, result);
+    verify(organizationProductRepository)
+        .existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+            organizationId, productName, ProductStatus.ENABLED, today, today);
+  }
+
+  @Test
+  void hasCurrentlyEnabledAssignmentFindsProductWithoutExpiryByName() {
+    UUID organizationId = UUID.randomUUID();
+    String productName = "Reader test product";
+    LocalDate today = LocalDate.now();
+    when(
+            organizationProductRepository
+                .existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+                    organizationId, productName, ProductStatus.ENABLED, today, today))
+        .thenReturn(false);
+    when(
+            organizationProductRepository
+                .existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateIsNull(
+                    organizationId, productName, ProductStatus.ENABLED, today))
+        .thenReturn(true);
+
+    boolean result =
+        organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, today);
+
+    assertEquals(true, result);
+    verify(organizationProductRepository)
+        .existsByOrganizationIdAndProduct_NameAndStatusAndStartDateLessThanEqualAndEndDateIsNull(
+            organizationId, productName, ProductStatus.ENABLED, today);
+  }
+
   private OrganizationProduct entity(UUID organizationId, UUID productId) {
     Organization organization = new Organization();
     organization.setId(organizationId);

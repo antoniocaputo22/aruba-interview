@@ -18,10 +18,10 @@
             <column name="status" type="VARCHAR(255)">
                 <constraints nullable="false"/>
             </column>
-            <column name="createdAt" type="TIMESTAMP">
+            <column name="created_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
-            <column name="updatedAt" type="TIMESTAMP">
+            <column name="updated_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
         </createTable>
@@ -38,10 +38,10 @@
             <column name="description" type="TEXT">
                 <constraints nullable="true"/>
             </column>
-            <column name="createdAt" type="TIMESTAMP">
+            <column name="created_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
-            <column name="updatedAt" type="TIMESTAMP">
+            <column name="updated_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
         </createTable>
@@ -116,16 +116,5 @@
             </column>
         </createTable>
         <addUniqueConstraint tableName="outbox_event" columnNames="aggregate_id, aggregate_type, aggregate_version"/>
-    </changeSet>
-
-    <changeSet id="004-normalize-organization-column-names" author="antonio.caputo">
-        <renameColumn tableName="organization" oldColumnName="createdAt" newColumnName="created_at"
-                      columnDataType="TIMESTAMP"/>
-        <renameColumn tableName="organization" oldColumnName="updatedAt" newColumnName="updated_at"
-                      columnDataType="TIMESTAMP"/>
-        <renameColumn tableName="product" oldColumnName="createdAt" newColumnName="created_at"
-                      columnDataType="TIMESTAMP"/>
-        <renameColumn tableName="product" oldColumnName="updatedAt" newColumnName="updated_at"
-                      columnDataType="TIMESTAMP"/>
     </changeSet>
 </databaseChangeLog>

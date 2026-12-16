@@ -55,13 +55,13 @@ public class ManagedExceptionHandler {
       EntityNotFoundException e, HttpServletRequest request) {
     String traceId = getTraceId();
     log.error(
-        "EntityNotFoundException: Entity {} not found with id {} - TraceId: {}",
+        "EntityNotFoundException: Entity {} not found with identifier {} - TraceId: {}",
         e.getEntity().getEntityName(),
         e.getRequestId(),
         traceId);
     String detail =
         String.format(
-            "The entity %s with id %s was not found.",
+            "The entity %s with identifier %s was not found.",
             e.getEntity().getEntityName(), e.getRequestId());
     ProblemDetails problemDetails =
         problemDetailMapper.toProblemDetails(

@@ -1,6 +1,6 @@
 package it.aruba.accountservice.exception;
 
-import java.util.UUID;
+import java.io.Serializable;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -8,5 +8,5 @@ import lombok.Getter;
 @Getter
 public class EntityNotFoundException extends RuntimeException {
   private EntitiesException entity;
-  private UUID requestId;
+  private Serializable requestId;
 }

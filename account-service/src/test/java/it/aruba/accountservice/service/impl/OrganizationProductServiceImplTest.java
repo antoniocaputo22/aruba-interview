@@ -1,8 +1,10 @@
 package it.aruba.accountservice.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -11,6 +13,7 @@ import static org.mockito.Mockito.when;
 import it.aruba.accountservice.dto.OrganizationDTO;
 import it.aruba.accountservice.dto.OrganizationProductDTO;
 import it.aruba.accountservice.dto.ProductDTO;
+import it.aruba.accountservice.entity.OrganizationStatus;
 import it.aruba.accountservice.entity.ProductStatus;
 import it.aruba.accountservice.exception.ConflictValueException;
 import it.aruba.accountservice.exception.EntitiesException;
@@ -57,6 +60,113 @@ class OrganizationProductServiceImplTest {
             organizationProductWriter,
             organizationProductMapper,
             outboxEventService);
+  }
+
+  @Test
+  void checkEligibilityReturnsEligibleForActiveOrganizationWithCurrentAssignment() {
+    UUID organizationId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    String productName = "Product";
+    OrganizationDTO organization =
+        OrganizationDTO.builder().id(organizationId).status(OrganizationStatus.ACTIVE).build();
+    ProductDTO product = ProductDTO.builder().id(productId).name(productName).build();
+    when(organizationReader.getOrganizationById(organizationId))
+        .thenReturn(Optional.of(organization));
+    when(productReader.getProductByName(productName)).thenReturn(Optional.of(product));
+    when(organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, LocalDate.now()))
+        .thenReturn(true);
+
+    OrganizationProductDTO result =
+        organizationProductService.checkEligibility(organizationId, productName);
+
+    assertEquals(organizationId, result.getOrganization().getId());
+    assertEquals(productId, result.getProduct().getId());
+    assertEquals(productName, result.getProduct().getName());
+    assertEquals(OrganizationStatus.ACTIVE, result.getOrganization().getStatus());
+    assertTrue(result.isEnabled());
+    assertTrue(result.isEligible());
+  }
+
+  @Test
+  void checkEligibilityRequiresActiveOrganizationEvenWithCurrentAssignment() {
+    UUID organizationId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    String productName = "Product";
+    OrganizationDTO organization =
+        OrganizationDTO.builder().id(organizationId).status(OrganizationStatus.SUSPENDED).build();
+    ProductDTO product = ProductDTO.builder().id(productId).name(productName).build();
+    when(organizationReader.getOrganizationById(organizationId))
+        .thenReturn(Optional.of(organization));
+    when(productReader.getProductByName(productName)).thenReturn(Optional.of(product));
+    when(organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, LocalDate.now()))
+        .thenReturn(true);
+
+    OrganizationProductDTO result =
+        organizationProductService.checkEligibility(organizationId, productName);
+
+    assertEquals(OrganizationStatus.SUSPENDED, result.getOrganization().getStatus());
+    assertTrue(result.isEnabled());
+    assertFalse(result.isEligible());
+  }
+
+  @Test
+  void checkEligibilityReturnsNotEnabledWithoutCurrentAssignment() {
+    UUID organizationId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    String productName = "Product";
+    OrganizationDTO organization =
+        OrganizationDTO.builder().id(organizationId).status(OrganizationStatus.ACTIVE).build();
+    ProductDTO product = ProductDTO.builder().id(productId).name(productName).build();
+    when(organizationReader.getOrganizationById(organizationId))
+        .thenReturn(Optional.of(organization));
+    when(productReader.getProductByName(productName)).thenReturn(Optional.of(product));
+    when(organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, LocalDate.now()))
+        .thenReturn(false);
+
+    OrganizationProductDTO result =
+        organizationProductService.checkEligibility(organizationId, productName);
+
+    assertFalse(result.isEnabled());
+    assertFalse(result.isEligible());
+  }
+
+  @Test
+  void checkEligibilityRejectsUnknownOrganizationBeforeLookingUpProduct() {
+    UUID organizationId = UUID.randomUUID();
+    String productName = "Product";
+    when(organizationReader.getOrganizationById(organizationId)).thenReturn(Optional.empty());
+
+    EntityNotFoundException exception =
+        assertThrows(
+            EntityNotFoundException.class,
+            () -> organizationProductService.checkEligibility(organizationId, productName));
+
+    assertEquals(EntitiesException.ORGANIZATION, exception.getEntity());
+    assertEquals(organizationId, exception.getRequestId());
+    verifyNoInteractions(productReader, organizationProductReader);
+  }
+
+  @Test
+  void checkEligibilityRejectsUnknownProduct() {
+    UUID organizationId = UUID.randomUUID();
+    String productName = "Missing product";
+    OrganizationDTO organization =
+        OrganizationDTO.builder().id(organizationId).status(OrganizationStatus.ACTIVE).build();
+    when(organizationReader.getOrganizationById(organizationId))
+        .thenReturn(Optional.of(organization));
+    when(productReader.getProductByName(productName)).thenReturn(Optional.empty());
+
+    EntityNotFoundException exception =
+        assertThrows(
+            EntityNotFoundException.class,
+            () -> organizationProductService.checkEligibility(organizationId, productName));
+
+    assertEquals(EntitiesException.PRODUCT, exception.getEntity());
+    assertEquals(productName, exception.getRequestId());
+    verifyNoInteractions(organizationProductReader);
   }
 
   @Test

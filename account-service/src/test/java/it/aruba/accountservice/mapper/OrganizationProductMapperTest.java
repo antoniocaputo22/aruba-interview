@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import it.aruba.accountservice.dto.OrganizationProductDTO;
+import it.aruba.accountservice.dto.OrganizationDTO;
+import it.aruba.accountservice.dto.ProductDTO;
 import it.aruba.accountservice.entity.Organization;
 import it.aruba.accountservice.entity.OrganizationProduct;
+import it.aruba.accountservice.entity.OrganizationStatus;
 import it.aruba.accountservice.entity.Product;
 import it.aruba.accountservice.entity.ProductStatus;
 import it.aruba.accountservice.model.EnableProductRequest;
@@ -67,5 +70,21 @@ class OrganizationProductMapperTest {
     assertEquals("Product", dto.getProduct().getName());
     assertEquals(ProductStatus.ENABLED, dto.getStatus());
     assertTrue(dto.isSendEvent());
+  }
+
+  @Test
+  void mapsEligibilityWithResolvedProductAndRetainsProductIdInResponse() {
+    UUID organizationId = UUID.randomUUID();
+    UUID productId = UUID.randomUUID();
+    OrganizationDTO organization =
+        OrganizationDTO.builder().id(organizationId).status(OrganizationStatus.ACTIVE).build();
+    ProductDTO product = ProductDTO.builder().id(productId).name("Product").build();
+
+    OrganizationProductDTO dto =
+        mapper.convertToEligibilityDTO(organization, product, true, true);
+
+    assertEquals(productId, dto.getProduct().getId());
+    assertEquals("Product", dto.getProduct().getName());
+    assertEquals(productId, mapper.convertToEligibilityResponse(dto).getProductId());
   }
 }

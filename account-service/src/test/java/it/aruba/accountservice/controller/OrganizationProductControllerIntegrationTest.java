@@ -9,10 +9,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import it.aruba.accountservice.entity.Organization;
 import it.aruba.accountservice.entity.OrganizationProduct;
+import it.aruba.accountservice.entity.OrganizationStatus;
+import it.aruba.accountservice.entity.Product;
 import it.aruba.accountservice.entity.ProductStatus;
 import it.aruba.accountservice.producer.AccountEventProducer;
+import it.aruba.accountservice.repository.OrganizationRepository;
 import it.aruba.accountservice.repository.OrganizationProductRepository;
+import it.aruba.accountservice.repository.ProductRepository;
 import java.time.LocalDate;
 import java.util.UUID;
 import jakarta.persistence.EntityManager;
@@ -45,6 +50,8 @@ class OrganizationProductControllerIntegrationTest {
   @Autowired private MockMvc mockMvc;
   @Autowired private ObjectMapper objectMapper;
   @Autowired private OrganizationProductRepository organizationProductRepository;
+  @Autowired private OrganizationRepository organizationRepository;
+  @Autowired private ProductRepository productRepository;
   @Autowired private EntityManager entityManager;
 
   @MockitoBean private AccountEventProducer accountEventProducer;
@@ -256,6 +263,88 @@ class OrganizationProductControllerIntegrationTest {
     assertThat(response.get("items").get(0).get("status").asText()).isEqualTo("ENABLED");
   }
 
+  @Test
+  void checkEligibilityReportsCurrentAssignmentAtInclusiveDateBounds() throws Exception {
+    UUID productId = createProductAndGetId();
+    LocalDate today = LocalDate.now();
+    createAssignment(productId, ProductStatus.ENABLED, today, today);
+
+    JsonNode response =
+        readJson(
+            checkEligibility(ORGANIZATION_ID, productName(productId))
+                .andExpect(status().isOk())
+                .andReturn());
+
+    assertThat(response.get("organizationId").asText()).isEqualTo(ORGANIZATION_ID.toString());
+    assertThat(response.get("productId").asText()).isEqualTo(productId.toString());
+    assertThat(response.get("organizationStatus").asText()).isEqualTo("ACTIVE");
+    assertThat(response.get("enabled").asBoolean()).isTrue();
+    assertThat(response.get("eligible").asBoolean()).isTrue();
+  }
+
+  @Test
+  void checkEligibilityDoesNotMarkSuspendedOrganizationEligible() throws Exception {
+    UUID productId = createProductAndGetId();
+    Organization organization = organizationRepository.findById(ORGANIZATION_ID).orElseThrow();
+    organization.setStatus(OrganizationStatus.SUSPENDED);
+    organizationRepository.saveAndFlush(organization);
+    LocalDate today = LocalDate.now();
+    createAssignment(productId, ProductStatus.ENABLED, today.minusDays(1), today.plusDays(1));
+
+    JsonNode response =
+        readJson(
+            checkEligibility(ORGANIZATION_ID, productName(productId))
+                .andExpect(status().isOk())
+                .andReturn());
+
+    assertThat(response.get("organizationStatus").asText()).isEqualTo("SUSPENDED");
+    assertThat(response.get("enabled").asBoolean()).isTrue();
+    assertThat(response.get("eligible").asBoolean()).isFalse();
+  }
+
+  @Test
+  void checkEligibilityReturnsFalseWithoutCurrentAssignment() throws Exception {
+    UUID productId = createProductAndGetId();
+
+    JsonNode response =
+        readJson(
+            checkEligibility(ORGANIZATION_ID, productName(productId))
+                .andExpect(status().isOk())
+                .andReturn());
+
+    assertThat(response.get("organizationStatus").asText()).isEqualTo("ACTIVE");
+    assertThat(response.get("enabled").asBoolean()).isFalse();
+    assertThat(response.get("eligible").asBoolean()).isFalse();
+  }
+
+  @Test
+  void checkEligibilityAcceptsAssignmentWithoutExpiry() throws Exception {
+    UUID productId = createProductAndGetId();
+    createAssignment(productId, ProductStatus.ENABLED, LocalDate.now().minusDays(1), null);
+
+    JsonNode response =
+        readJson(
+            checkEligibility(ORGANIZATION_ID, productName(productId))
+                .andExpect(status().isOk())
+                .andReturn());
+
+    assertThat(response.get("enabled").asBoolean()).isTrue();
+    assertThat(response.get("eligible").asBoolean()).isTrue();
+  }
+
+  @Test
+  void checkEligibilityReturnsNotFoundForMissingOrganization() throws Exception {
+    UUID missingOrganizationId = UUID.randomUUID();
+    checkEligibility(missingOrganizationId, "missing-" + UUID.randomUUID())
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void checkEligibilityReturnsNotFoundForMissingProduct() throws Exception {
+    checkEligibility(ORGANIZATION_ID, "missing-" + UUID.randomUUID())
+        .andExpect(status().isNotFound());
+  }
+
   private UUID createProductAndGetId() throws Exception {
     String productName = "IT-ORG-PRODUCT-" + UUID.randomUUID();
     MvcResult result =
@@ -275,6 +364,39 @@ class OrganizationProductControllerIntegrationTest {
 
     return UUID.fromString(
         objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asText());
+  }
+
+  private void createAssignment(
+      UUID productId, ProductStatus status, LocalDate startDate, LocalDate endDate) {
+    Organization organization = organizationRepository.findById(ORGANIZATION_ID).orElseThrow();
+    Product product = productRepository.findById(productId).orElseThrow();
+    OrganizationProduct assignment = new OrganizationProduct();
+    assignment.setOrganization(organization);
+    assignment.setProduct(product);
+    assignment.setStatus(status);
+    assignment.setStartDate(startDate);
+    assignment.setEndDate(endDate);
+    organizationProductRepository.saveAndFlush(assignment);
+  }
+
+  private String productName(UUID productId) {
+    return productRepository.findById(productId).orElseThrow().getName();
+  }
+
+  private ResultActions checkEligibility(UUID organizationId, String productName) throws Exception {
+    String servletPath =
+        "/organizations/" + organizationId + "/products/" + productName + "/eligibility";
+    return mockMvc.perform(
+        organizationRequest(
+            get(
+                    ORGANIZATIONS_ENDPOINT
+                        + "/"
+                        + organizationId
+                        + "/products/"
+                        + productName
+                        + "/eligibility")
+                .accept(MediaType.APPLICATION_JSON),
+            servletPath));
   }
 
   private ResultActions enableProduct(UUID productId, LocalDate startDate, LocalDate endDate)

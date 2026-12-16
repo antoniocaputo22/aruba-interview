@@ -3,10 +3,12 @@ package it.aruba.accountservice.service.impl;
 import static it.aruba.accountservice.validator.OrganizationProductValidator.*;
 import static it.aruba.accountservice.validator.OrganizationValidator.validateOrganizationExists;
 import static it.aruba.accountservice.validator.ProductValidator.validateProductExists;
+import static it.aruba.accountservice.validator.ProductValidator.validateProductNameExists;
 
 import it.aruba.accountservice.dto.OrganizationDTO;
 import it.aruba.accountservice.dto.OrganizationProductDTO;
 import it.aruba.accountservice.dto.ProductDTO;
+import it.aruba.accountservice.entity.OrganizationStatus;
 import it.aruba.accountservice.entity.ProductStatus;
 import it.aruba.accountservice.mapper.OrganizationProductMapper;
 import it.aruba.accountservice.reader.OrganizationProductReader;
@@ -15,6 +17,7 @@ import it.aruba.accountservice.reader.ProductReader;
 import it.aruba.accountservice.service.OrganizationProductService;
 import it.aruba.accountservice.service.OutboxEventService;
 import it.aruba.accountservice.writer.OrganizationProductWriter;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -36,6 +39,24 @@ public class OrganizationProductServiceImpl implements OrganizationProductServic
   private final OrganizationProductWriter organizationProductWriter;
   private final OrganizationProductMapper organizationProductMapper;
   private final OutboxEventService outboxEventService;
+
+  @Override
+  @Transactional(readOnly = true)
+  public OrganizationProductDTO checkEligibility(UUID organizationId, String productName) {
+    Optional<OrganizationDTO> organizationOptional =
+        organizationReader.getOrganizationById(organizationId);
+    validateOrganizationExists(organizationOptional.isEmpty(), organizationId);
+    Optional<ProductDTO> productOptional = productReader.getProductByName(productName);
+    validateProductNameExists(productOptional.isEmpty(), productName);
+    OrganizationDTO organization = organizationOptional.orElseThrow();
+    boolean enabled =
+        organizationProductReader.hasCurrentlyEnabledAssignment(
+            organizationId, productName, LocalDate.now());
+    ProductDTO product = productOptional.orElseThrow();
+    boolean eligible = enabled && OrganizationStatus.ACTIVE.equals(organization.getStatus());
+    return organizationProductMapper.convertToEligibilityDTO(
+        organization, product, enabled, eligible);
+  }
 
   @Override
   @Transactional
@@ -110,11 +131,13 @@ public class OrganizationProductServiceImpl implements OrganizationProductServic
   public void disableOrganizationProduct(OrganizationProductDTO organizationProductToDelete) {
     validateOrganizationId(organizationProductToDelete.getOrganization().getId());
     validateProductId(organizationProductToDelete.getProduct().getId());
-    OrganizationProductDTO organizationProduct =
-        getValidOrganizationProduct(organizationProductToDelete);
-    if (organizationProduct == null) {
+    Optional<OrganizationProductDTO> optionalOrganizationProduct =
+        organizationProductReader.findOrganizationProductByOrganizationIdAndProductId(
+            organizationProductToDelete);
+    if (optionalOrganizationProduct.isEmpty()) {
       return;
     }
+    OrganizationProductDTO organizationProduct = optionalOrganizationProduct.get();
     if (ProductStatus.DISABLED.equals(organizationProduct.getStatus())) {
       log.info("Organization product {} already disabled", organizationProduct.getId());
       return;
@@ -125,14 +148,6 @@ public class OrganizationProductServiceImpl implements OrganizationProductServic
     OrganizationProductDTO organizationProductDisabled =
         organizationProductReader.getOrganizationProductById(organizationProduct.getId());
     outboxEventService.saveOrganizationProductDisabled(organizationProductDisabled);
-  }
-
-  private @NonNull OrganizationProductDTO getValidOrganizationProduct(
-      OrganizationProductDTO organizationProductToDelete) {
-    Optional<OrganizationProductDTO> optionalOrganizationProduct =
-        organizationProductReader.findOrganizationProductByOrganizationIdAndProductId(
-            organizationProductToDelete);
-    return optionalOrganizationProduct.orElse(null);
   }
 
   private void validateOrganizationId(UUID organizationId) {

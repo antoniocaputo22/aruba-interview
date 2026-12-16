@@ -1,6 +1,8 @@
 package it.aruba.accountservice.mapper;
 
 import it.aruba.accountservice.dto.OrganizationProductDTO;
+import it.aruba.accountservice.dto.OrganizationDTO;
+import it.aruba.accountservice.dto.ProductDTO;
 import it.aruba.accountservice.entity.OrganizationProduct;
 import it.aruba.accountservice.model.EnableProductRequest;
 import it.aruba.accountservice.model.EnableProductResponse;
@@ -16,6 +18,20 @@ import org.mapstruct.MappingTarget;
     componentModel = "spring",
     uses = {OrganizationMapper.class, ProductMapper.class})
 public interface OrganizationProductMapper {
+
+  @Mapping(target = "organizationId", source = "organization.id")
+  @Mapping(target = "productId", source = "product.id")
+  @Mapping(target = "organizationStatus", source = "organization.status")
+  it.aruba.accountservice.model.OrganizationProductEligibilityResponse convertToEligibilityResponse(
+      OrganizationProductDTO dto);
+
+  @BeanMapping(ignoreByDefault = true)
+  @Mapping(target = "organization", source = "organization")
+  @Mapping(target = "product", source = "product")
+  @Mapping(target = "enabled", source = "enabled")
+  @Mapping(target = "eligible", source = "eligible")
+  OrganizationProductDTO convertToEligibilityDTO(
+      OrganizationDTO organization, ProductDTO product, boolean enabled, boolean eligible);
 
   @BeanMapping(ignoreByDefault = true)
   @Mapping(target = "organization.id", source = "organizationId")
@@ -45,9 +61,13 @@ public interface OrganizationProductMapper {
       OrganizationProductDTO organizationProduct);
 
   @Mapping(target = "sendEvent", ignore = true)
+  @Mapping(target = "enabled", ignore = true)
+  @Mapping(target = "eligible", ignore = true)
   OrganizationProductDTO convertToDTO(OrganizationProduct organizationProduct);
 
   @Mapping(target = "sendEvent", constant = "true")
+  @Mapping(target = "enabled", ignore = true)
+  @Mapping(target = "eligible", ignore = true)
   OrganizationProductDTO convertToCreatedDTO(OrganizationProduct organizationProduct);
 
   @BeanMapping(ignoreByDefault = true)

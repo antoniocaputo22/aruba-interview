@@ -309,6 +309,60 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /organizations/{organizationId}/products/{productName}/eligibility:
+    parameters:
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/ProductName'
+    get:
+      tags:
+        - Organization Products
+      operationId: checkOrganizationProductEligibility
+      summary: Check organization product eligibility
+      description: >-
+        Determines whether an organization is currently eligible to use a
+        specific product. An assignment is enabled only when its status is
+        ENABLED and today's date is within its inclusive validity period. A
+        null endDate means there is no expiry. Eligibility additionally
+        requires the organization to be ACTIVE. If both resources are absent,
+        the organization is reported as not found.
+      responses:
+        '200':
+          description: Eligibility result for the existing organization and product.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationProductEligibilityResponse'
+              examples:
+                eligible:
+                  summary: Active organization with a valid enabled assignment.
+                  value:
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    organizationStatus: ACTIVE
+                    enabled: true
+                    eligible: true
+                suspendedOrganization:
+                  summary: Valid assignment for a suspended organization.
+                  value:
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    organizationStatus: SUSPENDED
+                    enabled: true
+                    eligible: false
+                invalidAssignment:
+                  summary: Active organization without a currently valid assignment.
+                  value:
+                    organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                    productId: 8f49f534-3e89-40f3-9359-c731b40d6554
+                    organizationStatus: ACTIVE
+                    enabled: false
+                    eligible: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /products:
     post:
       tags:
@@ -509,6 +563,15 @@ components:
         type: string
         format: uuid
       example: 8f49f534-3e89-40f3-9359-c731b40d6554
+    ProductName:
+      name: productName
+      in: path
+      required: true
+      description: Name of the product.
+      schema:
+        type: string
+        maxLength: 255
+      example: SCONTRINA
     ProductResourceId:
       name: id
       in: path
@@ -536,6 +599,12 @@ components:
         maxLength: 255
       example: IT-ORG-2026-001
   responses:
+    InternalServerError:
+      description: An unexpected internal error occurred.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
     BadRequest:
       description: The request is malformed or contains invalid values.
       content:
@@ -600,6 +669,32 @@ components:
         - ACTIVE
         - SUSPENDED
       example: ACTIVE
+    OrganizationProductEligibilityResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - organizationId
+        - productId
+        - organizationStatus
+        - enabled
+        - eligible
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          description: UUID of the organization.
+        productId:
+          type: string
+          format: uuid
+          description: UUID of the product.
+        organizationStatus:
+          $ref: '#/components/schemas/OrganizationStatus'
+        enabled:
+          type: boolean
+          description: Whether a currently valid enabled assignment exists.
+        eligible:
+          type: boolean
+          description: Whether the organization can currently use the product.
     OrganizationProductStatus:
       type: string
       description: Assignment state. DISABLED assignments are retained and are not usable.

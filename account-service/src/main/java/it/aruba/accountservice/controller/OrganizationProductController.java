@@ -3,11 +3,7 @@ package it.aruba.accountservice.controller;
 import it.aruba.accountservice.api.OrganizationProductsApi;
 import it.aruba.accountservice.dto.OrganizationProductDTO;
 import it.aruba.accountservice.mapper.OrganizationProductMapper;
-import it.aruba.accountservice.model.EnableProductRequest;
-import it.aruba.accountservice.model.EnableProductResponse;
-import it.aruba.accountservice.model.OrganizationProductCollectionResponse;
-import it.aruba.accountservice.model.OrganizationProductResponse;
-import it.aruba.accountservice.model.OrganizationProductStatus;
+import it.aruba.accountservice.model.*;
 import it.aruba.accountservice.service.OrganizationProductService;
 import java.util.List;
 import java.util.UUID;
@@ -53,5 +49,15 @@ public class OrganizationProductController implements OrganizationProductsApi {
             .map(organizationProductMapper::convertToOrganizationProductResponse)
             .toList();
     return ResponseEntity.ok(new OrganizationProductCollectionResponse().items(responses));
+  }
+
+  @Override
+  public ResponseEntity<OrganizationProductEligibilityResponse> checkOrganizationProductEligibility(
+      UUID organizationId, String productName) {
+    OrganizationProductDTO organizationProduct =
+        organizationProductService.checkEligibility(organizationId, productName);
+    OrganizationProductEligibilityResponse response =
+        organizationProductMapper.convertToEligibilityResponse(organizationProduct);
+    return ResponseEntity.ok(response);
   }
 }
