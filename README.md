@@ -451,3 +451,9 @@ sistemi distribuiti: transazioni, concorrenza, idempotenza, comunicazione asincr
 servizi.
 
 Le funzionalità non implementate rappresentano anche una base concreta per le successive evoluzioni del sistema.
+
+## Prova tecnica originale
+
+Il documento originale della prova tecnica è disponibile qui:
+
+[Prova tecnica – Java Developer Senior](docs/Prova_tecnica_Java_Developer_Senior.pdf)
