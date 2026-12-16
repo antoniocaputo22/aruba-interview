@@ -35,4 +35,23 @@ configuration:
     account:
       base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8080}
 server:
+  servlet:
+    context-path: /api/v1
   port: ${SERVER_PORT:8081}
+
+logbook:
+  format:
+    style: json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,mappings
+
+logging:
+  structured:
+    format:
+      console: logstash
+  level:
+    org.zalando.logbook: INFO

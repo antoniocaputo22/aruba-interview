@@ -12,6 +12,8 @@ spring:
     properties:
       hibernate:
         dialect: ${DB_DIALECT}
+        type:
+          preferred_uuid_jdbc_type": CHAR
   datasource:
     url: ${DB_URL}
     username: ${DB_USERNAME}
@@ -36,7 +38,14 @@ springdoc:
     url: openapi.yml
     disable-swagger-default-url: true
 
+logbook:
+  format:
+    style: json
+
 logging:
+  structured:
+    format:
+      console: logstash
   level:
     org.zalando.logbook: INFO
 
@@ -53,6 +62,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,mappings
 server:
+  servlet:
+    context-path: /api/v1
   port: ${SERVER_PORT:8080}
