@@ -19,4 +19,9 @@ public class ReceiptReader {
   public Optional<ReceiptDTO> findById(UUID id) {
     return receiptRepository.findById(id).map(receiptMapper::convertToDTO);
   }
+
+  @Transactional(readOnly = true)
+  public Optional<ReceiptDTO> findCancellationByOriginalReceiptId(UUID originalReceiptId) {
+    return receiptRepository.findByOriginalReceipt_Id(originalReceiptId).map(receiptMapper::convertToDTO);
+  }
 }

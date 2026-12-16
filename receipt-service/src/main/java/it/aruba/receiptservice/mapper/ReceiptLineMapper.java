@@ -3,6 +3,7 @@ package it.aruba.receiptservice.mapper;
 import it.aruba.receiptservice.dto.ReceiptLineDTO;
 import it.aruba.receiptservice.entity.Receipt;
 import it.aruba.receiptservice.entity.ReceiptLine;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -21,4 +22,6 @@ public interface ReceiptLineMapper {
   ReceiptLine toEntity(ReceiptLineDTO line, Receipt receipt);
 
   ReceiptLineDTO toDTO(ReceiptLine line);
+
+  List<ReceiptLineDTO> toDTO(List<ReceiptLine> lines);
 }

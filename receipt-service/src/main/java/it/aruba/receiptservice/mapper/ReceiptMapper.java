@@ -14,7 +14,7 @@ import org.mapstruct.*;
 
 @Mapper(
     componentModel = "spring",
-    uses = {IdempotencyRecordMapper.class})
+    uses = {IdempotencyRecordMapper.class, ReceiptLineMapper.class})
 public interface ReceiptMapper {
 
   @BeanMapping(ignoreByDefault = true)
@@ -52,8 +52,26 @@ public interface ReceiptMapper {
   @Mapping(target = "receiptNumber", source = "receiptNumber")
   Receipt convertToEntity(ReceiptDTO receipt, Long receiptNumber);
 
+  @Mapping(target = "creationIdempotencyRecord", ignore = true)
+  @Mapping(target = "cancellationIdempotencyRecord", ignore = true)
   @Mapping(target = "originalReceiptId", source = "originalReceipt.id")
   ReceiptDTO convertToDTO(Receipt receipt);
+
+  @BeanMapping(ignoreByDefault = true)
+  @Mapping(target = "organizationId", source = "original.organizationId")
+  @Mapping(target = "cashRegisterId", source = "original.cashRegisterId")
+  @Mapping(target = "receiptType", constant = "CANCELLATION")
+  @Mapping(target = "paymentMethod", source = "original.paymentMethod")
+  @Mapping(target = "customerName", source = "original.customerName")
+  @Mapping(target = "originalReceiptId", source = "original.id")
+  @Mapping(target = "subtotal", expression = "java(original.getSubtotal().negate())")
+  @Mapping(target = "vatTotal", expression = "java(original.getVatTotal().negate())")
+  @Mapping(target = "total", expression = "java(original.getTotal().negate())")
+  @Mapping(target = "lines", source = "original.lines")
+  @Mapping(
+      target = "cancellationIdempotencyRecord",
+      source = "request.cancellationIdempotencyRecord")
+  ReceiptDTO toCancellation(ReceiptDTO original, ReceiptDTO request);
 
   @Named("convertVatRate")
   default BigDecimal convertVatRate(ReceiptLineRequest.VatRateEnum vatRate) {
@@ -105,4 +123,13 @@ public interface ReceiptMapper {
       BigDecimal subtotal,
       BigDecimal vatAmount,
       BigDecimal total);
+
+  @BeanMapping(ignoreByDefault = true)
+  @Mapping(target = "organizationId", source = "original.organizationId")
+  @Mapping(
+      target = "cancellationIdempotencyRecord.organizationId",
+      source = "original.organizationId")
+  @Mapping(target = "cancellationIdempotencyRecord.requestHash", source = "requestHash")
+  void updateCancelReceiptRequest(
+      @MappingTarget ReceiptDTO receiptToCancel, ReceiptDTO original, String requestHash);
 }

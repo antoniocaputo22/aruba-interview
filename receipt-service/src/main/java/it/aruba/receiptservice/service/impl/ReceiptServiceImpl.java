@@ -1,10 +1,12 @@
 package it.aruba.receiptservice.service.impl;
 
+import static it.aruba.receiptservice.validator.IdempotencyValidator.calculateCancellationRequestHash;
 import static it.aruba.receiptservice.validator.IdempotencyValidator.calculateRequestHash;
 import static it.aruba.receiptservice.validator.IdempotencyValidator.validateIdempotencyHash;
-import static it.aruba.receiptservice.validator.ReceiptValidator.validateOrganizationAbilitation;
+import static it.aruba.receiptservice.validator.ReceiptValidator.*;
 
 import it.aruba.receiptservice.client.AccountServiceClient;
+import it.aruba.receiptservice.dto.IdempotencyRecordDTO;
 import it.aruba.receiptservice.dto.OrganizationAbilitationDTO;
 import it.aruba.receiptservice.dto.ReceiptDTO;
 import it.aruba.receiptservice.dto.ReceiptLineDTO;
@@ -21,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
@@ -101,13 +104,88 @@ public class ReceiptServiceImpl implements ReceiptService {
 
   @Override
   public ReceiptDTO cancelReceipt(ReceiptDTO receiptToCancel) {
-    return null;
+    ReceiptDTO original = retrieveValidOriginalReceipt(receiptToCancel);
+    String requestHash = calculateCancellationRequestHash(original.getId());
+    receiptMapper.updateCancelReceiptRequest(receiptToCancel, original, requestHash);
+    Optional<ReceiptDTO> existingByKey =
+        getValidReceiptExistingByKey(original, receiptToCancel.getCancellationIdempotencyRecord());
+    if (existingByKey.isPresent()) {
+      return existingByKey.get();
+    }
+
+    Optional<ReceiptDTO> cancellation =
+        receiptReader.findCancellationByOriginalReceiptId(original.getId());
+    if (cancellation.isPresent()) {
+      return persistCancellationKey(cancellation.get(), receiptToCancel);
+    }
+
+    ReceiptDTO document = receiptMapper.toCancellation(original, receiptToCancel);
+    return persistCancellation(
+        receiptToCancel, document, original, receiptToCancel.getCancellationIdempotencyRecord());
+  }
+
+  private ReceiptDTO persistCancellation(
+      ReceiptDTO receiptToCancel,
+      ReceiptDTO document,
+      ReceiptDTO original,
+      IdempotencyRecordDTO cancellationIdempotencyRecord) {
+    try {
+      return persistenceService.persistCancellation(document);
+    } catch (DataIntegrityViolationException exception) {
+      Optional<ReceiptDTO> winnerByKey =
+          getValidReceiptExistingByKey(original, cancellationIdempotencyRecord);
+      if (winnerByKey.isPresent()) {
+        return winnerByKey.get();
+      }
+      Optional<ReceiptDTO> winner =
+          receiptReader.findCancellationByOriginalReceiptId(original.getId());
+      if (winner.isEmpty()) throw exception;
+      return persistCancellationKey(winner.get(), receiptToCancel);
+    }
+  }
+
+  private Optional<ReceiptDTO> getValidReceiptExistingByKey(
+      ReceiptDTO original, IdempotencyRecordDTO cancellationIdempotencyRecord) {
+    Optional<ReceiptDTO> existingByKey =
+        idempotencyReader.findReceipt(
+            original.getOrganizationId(),
+            OperationType.CANCEL_RECEIPT,
+            cancellationIdempotencyRecord.getIdempotencyKey());
+    existingByKey.ifPresent(receiptDTO ->
+        validateIdempotencyHash(
+            cancellationIdempotencyRecord,
+            receiptDTO.getCancellationIdempotencyRecord().getRequestHash()));
+    return existingByKey;
+  }
+
+  private @NonNull ReceiptDTO retrieveValidOriginalReceipt(ReceiptDTO receiptToCancel) {
+    Optional<ReceiptDTO> optionalOriginal = receiptReader.findById(receiptToCancel.getId());
+    validateReceiptExists(optionalOriginal.isPresent(), receiptToCancel.getId());
+    ReceiptDTO original = optionalOriginal.get();
+    validateReceiptIsNotCancellation(original);
+    return original;
+  }
+
+  private ReceiptDTO persistCancellationKey(ReceiptDTO cancellation, ReceiptDTO keyRequest) {
+    Optional<ReceiptDTO> existing =
+        getValidReceiptExistingByKey(keyRequest, keyRequest.getCancellationIdempotencyRecord());
+    return existing.orElseGet(() -> persistCancellationIdempotency(cancellation, keyRequest));
+  }
+
+  private ReceiptDTO persistCancellationIdempotency(
+      ReceiptDTO cancellation, ReceiptDTO keyRequest) {
+    try {
+      return persistenceService.persistCancellationIdempotency(cancellation, keyRequest);
+    } catch (DataIntegrityViolationException exception) {
+      Optional<ReceiptDTO> winner =
+          getValidReceiptExistingByKey(cancellation, keyRequest.getCancellationIdempotencyRecord());
+      if (winner.isEmpty()) throw exception;
+      return winner.get();
+    }
   }
 
   @Override
   public ReceiptDTO getReceiptById(UUID id) {
-    return receiptReader
-        .findById(id)
-        .orElseThrow(() -> new ReceiptNotFoundException(id));
+    return receiptReader.findById(id).orElseThrow(() -> new ReceiptNotFoundException(id));
   }
 }

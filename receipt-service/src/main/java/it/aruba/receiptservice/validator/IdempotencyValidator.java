@@ -11,6 +11,7 @@ import it.aruba.receiptservice.exception.ConflictValueException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -51,6 +52,15 @@ public class IdempotencyValidator {
       return HexFormat.of().formatHex(hash);
     } catch (JsonProcessingException | NoSuchAlgorithmException exception) {
       throw new IllegalStateException("Unable to calculate receipt request hash", exception);
+    }
+  }
+
+  public static String calculateCancellationRequestHash(UUID receiptId) {
+    try {
+      byte[] hash = MessageDigest.getInstance("SHA-256").digest(receiptId.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+      return HexFormat.of().formatHex(hash);
+    } catch (NoSuchAlgorithmException exception) {
+      throw new IllegalStateException("Unable to calculate cancellation request hash", exception);
     }
   }
 }

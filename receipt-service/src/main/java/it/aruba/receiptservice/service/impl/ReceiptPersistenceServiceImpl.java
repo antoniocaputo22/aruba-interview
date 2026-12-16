@@ -3,6 +3,7 @@ package it.aruba.receiptservice.service.impl;
 import it.aruba.receiptservice.dto.IdempotencyRecordDTO;
 import it.aruba.receiptservice.dto.ReceiptDTO;
 import it.aruba.receiptservice.entity.OperationType;
+import it.aruba.receiptservice.entity.ReceiptType;
 import it.aruba.receiptservice.service.ReceiptPersistenceService;
 import it.aruba.receiptservice.writer.IdempotencyWriter;
 import it.aruba.receiptservice.writer.ReceiptLineWriter;
@@ -34,5 +35,28 @@ public class ReceiptPersistenceServiceImpl implements ReceiptPersistenceService 
     saved.setCreationIdempotencyRecord(idempotency);
     outboxService.createIssuedEvent(saved);
     return saved;
+  }
+
+  @Transactional
+  @Override
+  public ReceiptDTO persistCancellation(ReceiptDTO request) {
+    Long number = counterWriter.nextNumber(request.getOrganizationId(), request.getCashRegisterId());
+    request.setReceiptType(ReceiptType.CANCELLATION);
+    ReceiptDTO saved = receiptWriter.save(request, number);
+    saved.setLines(lineWriter.saveAll(request.getLines(), saved.getId()));
+    IdempotencyRecordDTO idempotency = idempotencyWriter.save(
+        request.getCancellationIdempotencyRecord(), saved.getId(), OperationType.CANCEL_RECEIPT);
+    saved.setCancellationIdempotencyRecord(idempotency);
+    outboxService.createCancelledEvent(saved);
+    return saved;
+  }
+
+  @Transactional
+  @Override
+  public ReceiptDTO persistCancellationIdempotency(ReceiptDTO cancellation, ReceiptDTO keyRequest) {
+    IdempotencyRecordDTO idempotency = idempotencyWriter.save(
+        keyRequest.getCancellationIdempotencyRecord(), cancellation.getId(), OperationType.CANCEL_RECEIPT);
+    cancellation.setCancellationIdempotencyRecord(idempotency);
+    return cancellation;
   }
 }

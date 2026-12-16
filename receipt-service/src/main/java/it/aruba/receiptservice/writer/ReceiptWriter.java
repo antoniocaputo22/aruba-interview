@@ -14,7 +14,11 @@ public class ReceiptWriter {
   private final ReceiptMapper mapper;
 
   public ReceiptDTO save(ReceiptDTO dto, Long receiptNumber) {
-    Receipt saved = repository.save(mapper.convertToEntity(dto, receiptNumber));
+    Receipt entity = mapper.convertToEntity(dto, receiptNumber);
+    if (dto.getOriginalReceiptId() != null) {
+      entity.setOriginalReceipt(repository.getReferenceById(dto.getOriginalReceiptId()));
+    }
+    Receipt saved = repository.save(entity);
     return mapper.convertToDTO(saved);
   }
 }

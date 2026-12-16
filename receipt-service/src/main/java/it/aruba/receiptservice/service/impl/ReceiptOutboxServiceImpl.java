@@ -21,4 +21,10 @@ public class ReceiptOutboxServiceImpl implements ReceiptOutboxService {
     OutboxEventDTO event = outboxEventMapper.convertToDTO(receipt, objectMapper);
     outboxWriter.save(event);
   }
+
+  @Override
+  public void createCancelledEvent(ReceiptDTO receipt) {
+    OutboxEventDTO event = outboxEventMapper.convertCancelledToDTO(receipt, objectMapper);
+    outboxWriter.save(event);
+  }
 }

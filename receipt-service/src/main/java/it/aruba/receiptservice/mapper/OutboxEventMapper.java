@@ -29,4 +29,13 @@ public interface OutboxEventMapper {
   @Mapping(target = "occurredAt", expression = "java(LocalDateTime.now())")
   @Mapping(target = "attempts", constant = "0")
   OutboxEventDTO convertToDTO(ReceiptDTO receipt, @Context ObjectMapper objectMapper);
+
+  @Mapping(target = "aggregateId", source = "id")
+  @Mapping(target = "aggregateType", constant = "RECEIPT")
+  @Mapping(target = "aggregateVersion", constant = "1L")
+  @Mapping(target = "eventType", expression = "java(EventType.RECEIPT_CANCELLED.name())")
+  @Mapping(target = "payload", expression = "java(objectMapper.valueToTree(receipt))")
+  @Mapping(target = "occurredAt", expression = "java(LocalDateTime.now())")
+  @Mapping(target = "attempts", constant = "0")
+  OutboxEventDTO convertCancelledToDTO(ReceiptDTO receipt, @Context ObjectMapper objectMapper);
 }
