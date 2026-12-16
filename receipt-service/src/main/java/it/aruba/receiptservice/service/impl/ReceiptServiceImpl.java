@@ -9,8 +9,10 @@ import it.aruba.receiptservice.dto.OrganizationAbilitationDTO;
 import it.aruba.receiptservice.dto.ReceiptDTO;
 import it.aruba.receiptservice.dto.ReceiptLineDTO;
 import it.aruba.receiptservice.entity.OperationType;
+import it.aruba.receiptservice.exception.ReceiptNotFoundException;
 import it.aruba.receiptservice.mapper.ReceiptMapper;
 import it.aruba.receiptservice.reader.IdempotencyReader;
+import it.aruba.receiptservice.reader.ReceiptReader;
 import it.aruba.receiptservice.service.ReceiptPersistenceService;
 import it.aruba.receiptservice.service.ReceiptService;
 import java.math.BigDecimal;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 public class ReceiptServiceImpl implements ReceiptService {
   private static final String PRODUCT_NAME = "SCONTRINA";
   private final IdempotencyReader idempotencyReader;
+  private final ReceiptReader receiptReader;
   private final AccountServiceClient accountServiceClient;
   private final ReceiptMapper receiptMapper;
   private final ReceiptPersistenceService persistenceService;
@@ -103,6 +106,8 @@ public class ReceiptServiceImpl implements ReceiptService {
 
   @Override
   public ReceiptDTO getReceiptById(UUID id) {
-    return null;
+    return receiptReader
+        .findById(id)
+        .orElseThrow(() -> new ReceiptNotFoundException(id));
   }
 }
