@@ -1,0 +1,106 @@
+package it.aruba.receiptservice.service.impl;
+
+import static it.aruba.receiptservice.validator.IdempotencyValidator.calculateRequestHash;
+import static it.aruba.receiptservice.validator.IdempotencyValidator.validateIdempotencyHash;
+import static it.aruba.receiptservice.validator.ReceiptValidator.validateOrganizationAbilitation;
+
+import it.aruba.receiptservice.client.AccountServiceClient;
+import it.aruba.receiptservice.dto.OrganizationAbilitationDTO;
+import it.aruba.receiptservice.dto.ReceiptDTO;
+import it.aruba.receiptservice.dto.ReceiptLineDTO;
+import it.aruba.receiptservice.entity.OperationType;
+import it.aruba.receiptservice.mapper.ReceiptMapper;
+import it.aruba.receiptservice.reader.IdempotencyReader;
+import it.aruba.receiptservice.service.ReceiptPersistenceService;
+import it.aruba.receiptservice.service.ReceiptService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class ReceiptServiceImpl implements ReceiptService {
+  private static final String PRODUCT_NAME = "SCONTRINA";
+  private final IdempotencyReader idempotencyReader;
+  private final AccountServiceClient accountServiceClient;
+  private final ReceiptMapper receiptMapper;
+  private final ReceiptPersistenceService persistenceService;
+
+  @Override
+  public ReceiptDTO issueReceipt(ReceiptDTO receipt) {
+    receipt.getCreationIdempotencyRecord().setRequestHash(calculateRequestHash(receipt));
+    Optional<ReceiptDTO> existing = findByIdempotency(receipt);
+    if (existing.isPresent()) return existing.get();
+
+    OrganizationAbilitationDTO eligibility =
+        accountServiceClient.checkOrganizationProductEligibility(
+            receipt.getOrganizationId(), PRODUCT_NAME);
+    validateOrganizationAbilitation(eligibility);
+    calculateTotals(receipt);
+    return createReceiptWithManagedIdempotency(receipt);
+  }
+
+  private Optional<ReceiptDTO> findByIdempotency(ReceiptDTO receipt) {
+    var record = receipt.getCreationIdempotencyRecord();
+    Optional<ReceiptDTO> found =
+        idempotencyReader.findReceipt(
+            receipt.getOrganizationId(), OperationType.CREATE_RECEIPT, record.getIdempotencyKey());
+    found.ifPresent(value -> {
+      log.info("Found receipt by idempotencyKey {} on issue receipt", record.getIdempotencyKey());
+      validateIdempotencyHash(record, value.getCreationIdempotencyRecord().getRequestHash());
+    });
+    return found;
+  }
+
+  private void calculateTotals(ReceiptDTO receipt) {
+    receipt.getLines().forEach(this::calculateLine);
+    receipt.setSubtotal(
+        receipt.getLines().stream()
+            .map(ReceiptLineDTO::getSubtotal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add));
+    receipt.setVatTotal(
+        receipt.getLines().stream()
+            .map(ReceiptLineDTO::getVatAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add));
+    receipt.setTotal(
+        receipt.getLines().stream()
+            .map(ReceiptLineDTO::getTotal)
+            .reduce(BigDecimal.ZERO, BigDecimal::add));
+  }
+
+  private void calculateLine(ReceiptLineDTO line) {
+    BigDecimal subtotal = line.getQuantity().multiply(line.getUnitPrice());
+    BigDecimal vatAmount =
+        subtotal.multiply(line.getVatRate()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+    receiptMapper.valorizeCalculateValues(line, subtotal, vatAmount, subtotal.add(vatAmount));
+  }
+
+  private ReceiptDTO createReceiptWithManagedIdempotency(ReceiptDTO receipt) {
+    try {
+      return persistenceService.persist(receipt);
+    } catch (DataIntegrityViolationException exception) {
+      Optional<ReceiptDTO> winner = findByIdempotency(receipt);
+      if (winner.isEmpty()) throw exception;
+      validateIdempotencyHash(
+          receipt.getCreationIdempotencyRecord(),
+          winner.get().getCreationIdempotencyRecord().getRequestHash());
+      return winner.get();
+    }
+  }
+
+  @Override
+  public ReceiptDTO cancelReceipt(ReceiptDTO receiptToCancel) {
+    return null;
+  }
+
+  @Override
+  public ReceiptDTO getReceiptById(UUID id) {
+    return null;
+  }
+}

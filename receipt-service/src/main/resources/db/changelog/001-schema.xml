@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="001-create-receipt" author="antonio.caputo">
+        <createTable tableName="receipt">
+            <column name="id" type="CHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_register_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="receipt_number" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="receipt_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payment_method" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_name" type="VARCHAR(150)"/>
+            <column name="original_receipt_id" type="CHAR(36)"/>
+            <column name="subtotal" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vat_total" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="issued_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="receipt"
+                columnNames="organization_id, cash_register_id, receipt_number"
+                constraintName="uk_receipt_number"/>
+
+        <addUniqueConstraint
+                tableName="receipt"
+                columnNames="original_receipt_id"
+                constraintName="uk_receipt_original"/>
+
+        <addForeignKeyConstraint
+                baseTableName="receipt"
+                baseColumnNames="original_receipt_id"
+                referencedTableName="receipt"
+                referencedColumnNames="id"
+                constraintName="fk_receipt_original"/>
+
+        <createIndex tableName="receipt"
+                     indexName="idx_receipt_organization_issued">
+            <column name="organization_id"/>
+            <column name="issued_at"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="002-create-receipt-line" author="antonio.caputo">
+        <createTable tableName="receipt_line">
+            <column name="id" type="CHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="receipt_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="DECIMAL(12,3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_price" type="DECIMAL(12,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vat_rate" type="DECIMAL(4,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subtotal" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="vat_amount" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total" type="DECIMAL(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="receipt_line"
+                baseColumnNames="receipt_id"
+                referencedTableName="receipt"
+                referencedColumnNames="id"
+                constraintName="fk_receipt_line_receipt"/>
+
+        <createIndex tableName="receipt_line"
+                     indexName="idx_receipt_line_receipt">
+            <column name="receipt_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="003-create-receipt-number-counter" author="antonio.caputo">
+        <createTable tableName="receipt_number_counter">
+            <column name="id" type="CHAR(36)">
+                <constraints primaryKey="true"
+                             nullable="false"
+                             primaryKeyName="pk_receipt_counter"/>
+            </column>
+            <column name="organization_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="cash_register_id" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_number" type="BIGINT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="receipt_number_counter"
+                columnNames="organization_id, cash_register_id"
+                constraintName="uk_receipt_counter_register"/>
+    </changeSet>
+
+    <changeSet id="004-create-idempotency-record" author="antonio.caputo">
+        <createTable tableName="idempotency_record">
+            <column name="id" type="CHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="operation_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="idempotency_key" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="request_hash" type="CHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="receipt_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="idempotency_record"
+                columnNames="organization_id, operation_type, idempotency_key"
+                constraintName="uk_idempotency_operation"/>
+
+        <addForeignKeyConstraint
+                baseTableName="idempotency_record"
+                baseColumnNames="receipt_id"
+                referencedTableName="receipt"
+                referencedColumnNames="id"
+                constraintName="fk_idempotency_receipt"/>
+
+        <createIndex tableName="idempotency_record"
+                     indexName="idx_idempotency_receipt">
+            <column name="receipt_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="005-create-outbox-event" author="antonio.caputo">
+        <createTable tableName="outbox_event">
+            <column name="id" type="CHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="aggregate_id" type="CHAR(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aggregate_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="aggregate_version" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="event_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="payload" type="JSON">
+                <constraints nullable="false"/>
+            </column>
+            <column name="occurred_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="published_at" type="TIMESTAMP(6)"/>
+            <column name="attempts" type="INTEGER" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+            <column name="next_attempt_at" type="TIMESTAMP(6)"/>
+            <column name="last_error" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP(6)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="outbox_event"
+                columnNames="aggregate_id, aggregate_type, aggregate_version"
+                constraintName="uk_outbox_aggregate_version"/>
+
+        <createIndex tableName="outbox_event"
+                     indexName="idx_outbox_pending">
+            <column name="published_at"/>
+            <column name="next_attempt_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

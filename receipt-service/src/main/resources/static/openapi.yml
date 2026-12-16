@@ -1,0 +1,672 @@
+openapi: 3.1.0
+info:
+  title: Receipt Service API
+  version: 1.0.0
+  description: >-
+    REST API for issuing, retrieving, and cancelling commercial receipts for
+    customer organizations.
+servers:
+  - url: /api/v1
+    description: Receipt Service API v1
+tags:
+  - name: Receipts
+    description: Receipt issuance, retrieval, and cancellation.
+paths:
+  /receipts:
+    post:
+      tags:
+        - Receipts
+      operationId: issueReceipt
+      summary: Issue a new receipt
+      description: >-
+        Creates a new receipt for an organization and a cash register. The
+        organization must exist, be ACTIVE, and be enabled for the SCONTRINA
+        product. Before issuance, the service verifies these conditions through
+        Account-Service. If the verification cannot be completed, the receipt
+        is not issued and HTTP 503 is returned.
+
+        The request may be retried safely with the Idempotency-Key header. The
+        key is scoped by organization and operation type. Reusing it with the
+        same organization and identical request content returns the previously
+        created receipt. Reusing it with different request content returns HTTP
+        409 Conflict.
+
+        All financial amounts are calculated by the server using decimal
+        arithmetic. Each receipt line is rounded independently to two decimal
+        places using HALF_UP rounding, and document totals are obtained by
+        summing the rounded line amounts. A receipt is immutable once issued.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        description: Receipt details supplied by the issuing client.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReceiptRequest'
+            example:
+              organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+              cashRegisterId: REG-001
+              paymentMethod: CARD
+              customerName: Acme Italia S.r.l.
+              lines:
+                - description: Consultation service
+                  quantity: 2
+                  unitPrice: 10.00
+                  vatRate: 22
+                - description: Software licence
+                  quantity: 1
+                  unitPrice: 5.00
+                  vatRate: 10
+      responses:
+        '201':
+          description: Receipt created.
+          headers:
+            Location:
+              description: URI of the created receipt.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptResponse'
+              example:
+                id: 3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+                organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                cashRegisterId: REG-001
+                receiptNumber: 1042
+                receiptType: SALE
+                originalReceiptId: null
+                paymentMethod: CARD
+                customerName: Acme Italia S.r.l.
+                lines:
+                  - description: Consultation service
+                    quantity: 2
+                    unitPrice: 10.00
+                    vatRate: 22
+                    subtotal: 20.00
+                    vatAmount: 4.40
+                    total: 24.40
+                  - description: Software licence
+                    quantity: 1
+                    unitPrice: 5.00
+                    vatRate: 10
+                    subtotal: 5.00
+                    vatAmount: 0.50
+                    total: 5.50
+                subtotal: 25.00
+                vatTotal: 4.90
+                total: 29.90
+                issuedAt: '2026-12-12T10:15:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /receipts/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ReceiptResourceId'
+    get:
+      tags:
+        - Receipts
+      operationId: getReceipt
+      summary: Retrieve a receipt by ID
+      description: >-
+        Retrieves a previously issued receipt, including every receipt line,
+        server-calculated financial amounts, and the original receipt reference
+        when the representation is a cancellation. Sale receipts remain
+        unchanged after they are cancelled.
+      responses:
+        '200':
+          description: The requested receipt.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptResponse'
+              example:
+                id: 3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+                organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                cashRegisterId: REG-001
+                receiptNumber: 1042
+                receiptType: SALE
+                originalReceiptId: null
+                paymentMethod: CARD
+                customerName: Acme Italia S.r.l.
+                lines:
+                  - description: Consultation service
+                    quantity: 2
+                    unitPrice: 10.00
+                    vatRate: 22
+                    subtotal: 20.00
+                    vatAmount: 4.40
+                    total: 24.40
+                  - description: Software licence
+                    quantity: 1
+                    unitPrice: 5.00
+                    vatRate: 10
+                    subtotal: 5.00
+                    vatAmount: 0.50
+                    total: 5.50
+                subtotal: 25.00
+                vatTotal: 4.90
+                total: 29.90
+                issuedAt: '2026-12-12T10:15:30Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /receipts/{id}/cancellation:
+    parameters:
+      - $ref: '#/components/parameters/ReceiptResourceId'
+    post:
+      tags:
+        - Receipts
+      operationId: cancelReceipt
+      summary: Cancel an existing receipt
+      description: >-
+        Creates a cancellation document linked to an existing receipt. The
+        original receipt remains unchanged and is never deleted or overwritten.
+        The cancellation is a separate receipt with receiptType CANCELLATION,
+        originalReceiptId set to the original receipt UUID, and the original
+        lines represented with negative quantities and negative financial
+        amounts. Unit prices and VAT rates remain unchanged.
+
+        The cancellation receives a new sequential receipt number within the
+        same organization and cash register. Only one cancellation document may
+        exist for an original receipt, including under concurrent requests.
+
+        The Idempotency-Key header is mandatory. Repeating the same key with
+        the same receipt cancellation content returns the existing cancellation
+        with HTTP 201 or HTTP 200 as appropriate. If the original is already
+        cancelled, a request with a different key registers that key against
+        the existing cancellation and returns HTTP 200 without creating another
+        document. Reusing a key for different request content returns HTTP 409.
+      parameters:
+        - $ref: '#/components/parameters/ReceiptResourceId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: A new cancellation receipt was created.
+          headers:
+            Location:
+              description: URI of the created cancellation receipt.
+              schema:
+                type: string
+                format: uri-reference
+              example: /api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptResponse'
+              example:
+                id: a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1
+                organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                cashRegisterId: REG-001
+                receiptNumber: 1043
+                receiptType: CANCELLATION
+                originalReceiptId: 3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+                paymentMethod: CARD
+                customerName: Acme Italia S.r.l.
+                lines:
+                  - description: Consultation service
+                    quantity: -2
+                    unitPrice: 10.00
+                    vatRate: 22
+                    subtotal: -20.00
+                    vatAmount: -4.40
+                    total: -24.40
+                  - description: Software licence
+                    quantity: -1
+                    unitPrice: 5.00
+                    vatRate: 10
+                    subtotal: -5.00
+                    vatAmount: -0.50
+                    total: -5.50
+                subtotal: -25.00
+                vatTotal: -4.90
+                total: -29.90
+                issuedAt: '2026-12-12T11:00:00Z'
+        '200':
+          description: The existing cancellation receipt was returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReceiptResponse'
+              example:
+                id: a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1
+                organizationId: 1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                cashRegisterId: REG-001
+                receiptNumber: 1043
+                receiptType: CANCELLATION
+                originalReceiptId: 3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+                paymentMethod: CARD
+                customerName: Acme Italia S.r.l.
+                lines:
+                  - description: Consultation service
+                    quantity: -2
+                    unitPrice: 10.00
+                    vatRate: 22
+                    subtotal: -20.00
+                    vatAmount: -4.40
+                    total: -24.40
+                  - description: Software licence
+                    quantity: -1
+                    unitPrice: 5.00
+                    vatRate: 10
+                    subtotal: -5.00
+                    vatAmount: -0.50
+                    total: -5.50
+                subtotal: -25.00
+                vatTotal: -4.90
+                total: -29.90
+                issuedAt: '2026-12-12T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Mandatory operation idempotency key. The key is scoped by organization
+        and operation type. Reuse with identical content returns the previous
+        result; reuse with different content returns HTTP 409 Conflict.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+      example: 3c7d12b9-issue-REG-001
+    ReceiptResourceId:
+      name: id
+      in: path
+      required: true
+      description: UUID identifying the receipt.
+      schema:
+        type: string
+        format: uuid
+      example: 3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+  responses:
+    BadRequest:
+      description: The request is malformed or contains invalid values.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          examples:
+            invalidRequest:
+              summary: Missing or invalid request values.
+              value:
+                type: https://api.example.com/problems/invalid-request
+                title: Invalid request
+                status: 400
+                detail: One or more request values are invalid.
+                instance: /api/v1/receipts
+                traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+                validationErrors:
+                  - field: lines[0].vatRate
+                    code: allowedValue
+                    message: VAT rate must be exactly 4, 10, or 22.
+                  - field: lines[0].quantity
+                    code: greaterThanZero
+                    message: Quantity must be greater than zero.
+            invalidId:
+              summary: Invalid receipt UUID path parameter.
+              value:
+                type: https://api.example.com/problems/invalid-request
+                title: Invalid request
+                status: 400
+                detail: The receipt identifier must be a valid UUID.
+                instance: /api/v1/receipts/not-a-uuid
+                traceId: 4e20d5e6-32fe-45c7-a63d-bc1dbefc0c6a
+    Forbidden:
+      description: The organization is suspended or not enabled for SCONTRINA.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://api.example.com/problems/organization-not-eligible
+            title: Organization not eligible
+            status: 403
+            detail: The organization is suspended or is not enabled for the SCONTRINA product.
+            instance: /api/v1/receipts
+            traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+    NotFound:
+      description: The requested receipt does not exist.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://api.example.com/problems/not-found
+            title: Receipt not found
+            status: 404
+            detail: The requested receipt was not found.
+            instance: /api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+            traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+    Conflict:
+      description: >-
+        The idempotency key is already associated with different request
+        content.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://api.example.com/problems/idempotency-conflict
+            title: Idempotency key conflict
+            status: 409
+            detail: The Idempotency-Key has already been used with different request content.
+            instance: /api/v1/receipts
+            traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+    InternalServerError:
+      description: An unexpected internal error occurred.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://api.example.com/problems/internal-error
+            title: Internal server error
+            status: 500
+            detail: An unexpected internal error prevented the operation from completing.
+            instance: /api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1/cancellation
+            traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+    ServiceUnavailable:
+      description: >-
+        Account-Service could not be reached or returned an unavailable result,
+        so organization eligibility could not be verified.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+          example:
+            type: https://api.example.com/problems/dependency-unavailable
+            title: Service unavailable
+            status: 503
+            detail: Account-Service is unavailable and organization eligibility could not be verified.
+            instance: /api/v1/receipts
+            traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+  schemas:
+    CreateReceiptRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - organizationId
+        - cashRegisterId
+        - paymentMethod
+        - lines
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+          description: UUID of the organization that owns the receipt.
+        cashRegisterId:
+          type: string
+          maxLength: 50
+          description: >-
+            Identifier of the cash register. Receipt numbering is sequential
+            and unique within the combination of organizationId and this value.
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        customerName:
+          type: string
+          maxLength: 150
+          description: Optional customer name printed or associated with the receipt.
+        lines:
+          type: array
+          minItems: 1
+          description: One or more receipt lines.
+          items:
+            $ref: '#/components/schemas/ReceiptLineRequest'
+    ReceiptLineRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - description
+        - quantity
+        - unitPrice
+        - vatRate
+      properties:
+        description:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '.*\S.*'
+          description: Required receipt-line description. Leading or trailing whitespace-only values are not accepted.
+        quantity:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 999999999.999
+          multipleOf: 0.001
+          description: >-
+            Positive quantity compatible with DECIMAL(12,3), with a maximum of
+            999999999.999.
+        unitPrice:
+          type: number
+          minimum: 0
+          maximum: 99999999.9999
+          multipleOf: 0.0001
+          description: >-
+            Non-negative unit price compatible with DECIMAL(12,4), with a
+            maximum of 99999999.9999.
+        vatRate:
+          type: number
+          enum:
+            - 4
+            - 10
+            - 22
+          description: VAT rate. Only 4, 10, and 22 are allowed.
+    ReceiptResponse:
+      type: object
+      additionalProperties: false
+      description: Complete representation of a sale or cancellation receipt.
+      required:
+        - id
+        - organizationId
+        - cashRegisterId
+        - receiptNumber
+        - receiptType
+        - originalReceiptId
+        - paymentMethod
+        - customerName
+        - lines
+        - subtotal
+        - vatTotal
+        - total
+        - issuedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Service-generated UUID of this receipt.
+        organizationId:
+          type: string
+          format: uuid
+          description: UUID of the organization to which this receipt belongs.
+        cashRegisterId:
+          type: string
+          maxLength: 50
+          description: Identifier of the cash register that issued the receipt.
+        receiptNumber:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >-
+            Sequential receipt number scoped to the organization and cash
+            register. Cancellation receipts receive their own sequential number.
+        receiptType:
+          $ref: '#/components/schemas/ReceiptType'
+        originalReceiptId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            UUID of the original sale receipt. Null for SALE receipts and
+            populated for CANCELLATION receipts.
+        paymentMethod:
+          $ref: '#/components/schemas/PaymentMethod'
+        customerName:
+          type:
+            - string
+            - 'null'
+          maxLength: 150
+          description: Optional customer name. Null when no customer name was supplied.
+        lines:
+          type: array
+          minItems: 1
+          description: Complete receipt lines. Sale quantities are positive; cancellation quantities are negative.
+          items:
+            $ref: '#/components/schemas/ReceiptLineResponse'
+        subtotal:
+          type: number
+          description: >-
+            Server-calculated document subtotal rounded to two decimal places.
+            Cancellation subtotals are negative.
+        vatTotal:
+          type: number
+          description: >-
+            Server-calculated sum of receipt-line VAT amounts rounded to two
+            decimal places. Cancellation VAT totals are negative.
+        total:
+          type: number
+          description: >-
+            Server-calculated document total rounded to two decimal places.
+            Cancellation totals are negative.
+        issuedAt:
+          type: string
+          format: date-time
+          description: Server-generated ISO 8601 date-time when the receipt was issued.
+    ReceiptLineResponse:
+      type: object
+      additionalProperties: false
+      description: A line in a sale or cancellation receipt.
+      required:
+        - description
+        - quantity
+        - unitPrice
+        - vatRate
+        - subtotal
+        - vatAmount
+        - total
+      properties:
+        description:
+          type: string
+          maxLength: 255
+          description: Receipt-line description.
+        quantity:
+          type: number
+          description: Positive quantity for a SALE and negative quantity for a CANCELLATION.
+        unitPrice:
+          type: number
+          minimum: 0
+          description: Unit price; it remains unchanged for cancellation lines.
+        vatRate:
+          type: number
+          enum:
+            - 4
+            - 10
+            - 22
+          description: VAT rate applied to the line; unchanged for cancellations.
+        subtotal:
+          type: number
+          description: Line subtotal calculated server-side and rounded to two decimal places.
+        vatAmount:
+          type: number
+          description: Line VAT amount calculated server-side and rounded to two decimal places.
+        total:
+          type: number
+          description: Line total calculated server-side and rounded to two decimal places.
+    ReceiptType:
+      type: string
+      description: Type of commercial receipt document.
+      enum:
+        - SALE
+        - CANCELLATION
+      example: SALE
+    PaymentMethod:
+      type: string
+      description: Payment method used for the receipt.
+      enum:
+        - CASH
+        - CARD
+      example: CARD
+    ProblemDetails:
+      type: object
+      description: >-
+        Error representation based on RFC 9457 Problem Details. The standard
+        members type, title, status, detail, and instance are supported;
+        traceId and validationErrors are extension members.
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI reference identifying the problem type.
+          example: https://api.example.com/problems/invalid-request
+        title:
+          type: string
+          description: Short, human-readable summary of the problem type.
+          example: Invalid request
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          description: HTTP status code for this occurrence.
+          example: 400
+        detail:
+          type: string
+          description: Human-readable explanation specific to this occurrence.
+        instance:
+          type: string
+          format: uri-reference
+          description: URI reference identifying this specific occurrence.
+        traceId:
+          type: string
+          description: Identifier that can be used to correlate this error with service logs.
+          example: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
+        validationErrors:
+          type: array
+          description: Invalid fields and reasons, when the request fails validation.
+          items:
+            $ref: '#/components/schemas/ValidationError'
+      required:
+        - type
+        - title
+        - status
+    ValidationError:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - code
+        - message
+      properties:
+        field:
+          type: string
+          description: Name of the request field that failed validation.
+          example: lines[0].vatRate
+        code:
+          type: string
+          description: Machine-readable validation error code.
+          example: allowedValue
+        message:
+          type: string
+          description: Human-readable explanation of the validation failure.
+          example: VAT rate must be exactly 4, 10, or 22.
