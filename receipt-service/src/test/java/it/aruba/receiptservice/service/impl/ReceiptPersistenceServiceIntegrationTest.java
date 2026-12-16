@@ -14,6 +14,8 @@ import it.aruba.receiptservice.entity.ReceiptType;
 import it.aruba.receiptservice.service.ReceiptPersistenceService;
 import it.aruba.receiptservice.writer.OutboxWriter;
 import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,13 +34,74 @@ class ReceiptPersistenceServiceIntegrationTest {
   @MockitoBean OutboxWriter outboxWriter;
 
   @Test
+  void incrementsCounterAndUpdatesAuditTimestamps() {
+    UUID organizationId = UUID.randomUUID();
+    String cashRegisterId = "REG-AUDIT";
+    UUID counterId = UUID.randomUUID();
+    LocalDateTime initialCreatedAt = LocalDateTime.of(2026, 1, 1, 0, 0);
+    LocalDateTime initialUpdatedAt = LocalDateTime.of(2026, 1, 1, 0, 0);
+    jdbcTemplate.update(
+        """
+        INSERT INTO receipt_number_counter
+          (id, organization_id, cash_register_id, last_number, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        counterId.toString(),
+        organizationId.toString(),
+        cashRegisterId,
+        41L,
+        Timestamp.valueOf(initialCreatedAt),
+        Timestamp.valueOf(initialUpdatedAt));
+
+    persistenceService.persist(receipt(organizationId, cashRegisterId));
+
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT last_number FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Long.class,
+        organizationId.toString(),
+        cashRegisterId)).isEqualTo(42L);
+
+    Timestamp createdAt = jdbcTemplate.queryForObject(
+        "SELECT created_at FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Timestamp.class,
+        organizationId.toString(),
+        cashRegisterId);
+    Timestamp updatedAt = jdbcTemplate.queryForObject(
+        "SELECT updated_at FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Timestamp.class,
+        organizationId.toString(),
+        cashRegisterId);
+
+    assertThat(createdAt).isEqualTo(Timestamp.valueOf(initialCreatedAt));
+    assertThat(updatedAt.toLocalDateTime()).isAfter(initialUpdatedAt);
+  }
+
+  @Test
   void rollsBackReceiptLinesAndIdempotencyWhenOutboxPersistenceFails() {
     UUID organizationId = UUID.randomUUID();
+    String cashRegisterId = "REG-ROLLBACK";
+    LocalDateTime initialCreatedAt = LocalDateTime.of(2026, 1, 1, 0, 0);
+    LocalDateTime initialUpdatedAt = LocalDateTime.of(2026, 1, 1, 0, 0);
+    jdbcTemplate.update(
+        """
+        INSERT INTO receipt_number_counter
+          (id, organization_id, cash_register_id, last_number, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID().toString(),
+        organizationId.toString(),
+        cashRegisterId,
+        41L,
+        Timestamp.valueOf(initialCreatedAt),
+        Timestamp.valueOf(initialUpdatedAt));
     doThrow(new IllegalStateException("outbox unavailable")).when(outboxWriter).save(any());
 
     assertThrows(
         IllegalStateException.class,
-        () -> persistenceService.persist(receipt(organizationId)));
+        () -> persistenceService.persist(receipt(organizationId, cashRegisterId)));
 
     assertThat(jdbcTemplate.queryForObject(
         "SELECT COUNT(*) FROM receipt WHERE organization_id = ?",
@@ -55,12 +118,30 @@ class ReceiptPersistenceServiceIntegrationTest {
         organizationId.toString())).isZero();
     assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM outbox_event", Integer.class))
         .isZero();
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT last_number FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Long.class,
+        organizationId.toString(),
+        cashRegisterId)).isEqualTo(41L);
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT created_at FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Timestamp.class,
+        organizationId.toString(),
+        cashRegisterId)).isEqualTo(Timestamp.valueOf(initialCreatedAt));
+    assertThat(jdbcTemplate.queryForObject(
+        "SELECT updated_at FROM receipt_number_counter "
+            + "WHERE organization_id = ? AND cash_register_id = ?",
+        Timestamp.class,
+        organizationId.toString(),
+        cashRegisterId)).isEqualTo(Timestamp.valueOf(initialUpdatedAt));
   }
 
-  private static ReceiptDTO receipt(UUID organizationId) {
+  private static ReceiptDTO receipt(UUID organizationId, String cashRegisterId) {
     return ReceiptDTO.builder()
         .organizationId(organizationId)
-        .cashRegisterId("REG-ROLLBACK")
+        .cashRegisterId(cashRegisterId)
         .receiptType(ReceiptType.SALE)
         .paymentMethod(PaymentMethod.CARD)
         .subtotal(new BigDecimal("10.00"))

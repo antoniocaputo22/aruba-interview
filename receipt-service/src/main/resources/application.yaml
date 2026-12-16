@@ -34,3 +34,5 @@ configuration:
   services:
     account:
       base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8080}
+server:
+  port: ${SERVER_PORT:8081}

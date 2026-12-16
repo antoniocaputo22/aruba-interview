@@ -78,6 +78,9 @@ public class ReceiptServiceImpl implements ReceiptService {
         receipt.getLines().stream()
             .map(ReceiptLineDTO::getTotal)
             .reduce(BigDecimal.ZERO, BigDecimal::add));
+    validateMonetaryAmount(receipt.getSubtotal(), "Receipt subtotal");
+    validateMonetaryAmount(receipt.getVatTotal(), "Receipt VAT total");
+    validateMonetaryAmount(receipt.getTotal(), "Receipt total");
   }
 
   private void calculateLine(ReceiptLineDTO line) {
@@ -86,6 +89,9 @@ public class ReceiptServiceImpl implements ReceiptService {
     BigDecimal vatAmount =
         subtotal.multiply(line.getVatRate()).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
     BigDecimal total = subtotal.add(vatAmount).setScale(2, RoundingMode.HALF_UP);
+    validateMonetaryAmount(subtotal, "Receipt line subtotal");
+    validateMonetaryAmount(vatAmount, "Receipt line VAT amount");
+    validateMonetaryAmount(total, "Receipt line total");
     receiptMapper.valorizeCalculateValues(line, subtotal, vatAmount, total);
   }
 

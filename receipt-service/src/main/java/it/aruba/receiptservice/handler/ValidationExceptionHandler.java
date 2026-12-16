@@ -1,5 +1,6 @@
 package it.aruba.receiptservice.handler;
 
+import it.aruba.receiptservice.exception.ValidationRequestException;
 import it.aruba.receiptservice.mapper.ProblemDetailMapper;
 import it.aruba.receiptservice.model.ProblemDetails;
 import it.aruba.receiptservice.model.ValidationError;
@@ -75,6 +76,23 @@ public class ValidationExceptionHandler {
   public ResponseEntity<ProblemDetails> handleMissingServletRequestParameterException(
       MissingServletRequestParameterException e, HttpServletRequest request) {
     return validationError(List.of(problemDetailMapper.toValidationError(e)), request, e);
+  }
+
+  @ExceptionHandler(ValidationRequestException.class)
+  public ResponseEntity<ProblemDetails> handleValidationRequestException(
+      ValidationRequestException e, HttpServletRequest request) {
+    String traceId = getTraceId();
+    log.error("ValidationRequestException - TraceId: {}, detail={}", traceId, e.getDetail());
+    ProblemDetails error =
+        problemDetailMapper.toProblemDetails(
+            "Invalid Request",
+            e.getDetail(),
+            HttpStatus.BAD_REQUEST.value(),
+            "https://example.com/invalid-request",
+            request.getRequestURI(),
+            traceId,
+            List.of());
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
   }
 
   private ResponseEntity<ProblemDetails> validationError(

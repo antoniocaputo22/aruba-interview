@@ -42,6 +42,12 @@ public interface ReceiptNumberCounterRepository extends JpaRepository<ReceiptNum
       UUID organizationId, String cashRegisterId);
 
   @Modifying
-  @Query("UPDATE ReceiptNumberCounter c SET c.lastNumber = :number WHERE c.id = :id")
+  @Query(
+      """
+      UPDATE ReceiptNumberCounter c
+      SET c.lastNumber = :number,
+          c.updatedAt = CURRENT_TIMESTAMP
+      WHERE c.id = :id
+      """)
   int updateLastNumber(@Param("id") UUID id, @Param("number") Long number);
 }

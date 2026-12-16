@@ -12,6 +12,7 @@ import it.aruba.receiptservice.entity.ReceiptType;
 import it.aruba.receiptservice.exception.ConflictValueException;
 import it.aruba.receiptservice.exception.EligibilityException;
 import it.aruba.receiptservice.exception.ReceiptNotFoundException;
+import it.aruba.receiptservice.exception.ValidationRequestException;
 import it.aruba.receiptservice.mapper.ReceiptMapper;
 import it.aruba.receiptservice.reader.IdempotencyReader;
 import it.aruba.receiptservice.reader.ReceiptReader;
@@ -46,13 +47,7 @@ class ReceiptServiceImplTest {
     when(accountServiceClient.checkOrganizationProductEligibility(any(), any()))
         .thenReturn(new OrganizationAbilitationDTO(ORG, true, true));
     when(persistenceService.persist(request)).thenReturn(request);
-    doAnswer(invocation -> {
-      ReceiptLineDTO target = invocation.getArgument(0);
-      target.setSubtotal(invocation.getArgument(1));
-      target.setVatAmount(invocation.getArgument(2));
-      target.setTotal(invocation.getArgument(3));
-      return null;
-    }).when(receiptMapper).valorizeCalculateValues(any(), any(), any(), any());
+    stubCalculatedLineAmounts();
 
     assertSame(request, service.issueReceipt(request));
     assertEquals(new BigDecimal("2.01"), line.getSubtotal());
@@ -62,6 +57,82 @@ class ReceiptServiceImplTest {
     assertEquals(new BigDecimal("0.44"), request.getVatTotal());
     assertEquals(new BigDecimal("2.45"), request.getTotal());
     verify(persistenceService).persist(request);
+  }
+
+  @Test
+  void allowsCalculatedAmountsCloseToDecimalMaximum() {
+    ReceiptDTO request = request();
+    ReceiptLineDTO line = line("96.153", "99999999.9999", "4");
+    request.setLines(List.of(line));
+    stubReceiptCreationPrerequisites();
+    when(persistenceService.persist(request)).thenReturn(request);
+    stubCalculatedLineAmounts();
+
+    assertSame(request, service.issueReceipt(request));
+
+    assertEquals(new BigDecimal("9615299999.99"), line.getSubtotal());
+    assertEquals(new BigDecimal("384612000.00"), line.getVatAmount());
+    assertEquals(new BigDecimal("9999911999.99"), line.getTotal());
+    assertEquals(new BigDecimal("9999911999.99"), request.getTotal());
+    verify(persistenceService).persist(request);
+  }
+
+  @Test
+  void rejectsLineSubtotalAboveDecimalMaximumBeforePersistence() {
+    ReceiptDTO request = request();
+    request.setLines(List.of(line("101", "99999999.9999", "4")));
+    stubReceiptCreationPrerequisites();
+
+    ValidationRequestException exception =
+        assertThrows(ValidationRequestException.class, () -> service.issueReceipt(request));
+
+    assertTrue(exception.getDetail().contains("Receipt line subtotal"));
+    verifyNoInteractions(persistenceService);
+  }
+
+  @Test
+  void rejectsLineTotalAboveDecimalMaximumWhenSubtotalFits() {
+    ReceiptDTO request = request();
+    request.setLines(List.of(line("100", "99999999.9999", "4")));
+    stubReceiptCreationPrerequisites();
+
+    ValidationRequestException exception =
+        assertThrows(ValidationRequestException.class, () -> service.issueReceipt(request));
+
+    assertTrue(exception.getDetail().contains("Receipt line total"));
+    verifyNoInteractions(persistenceService);
+  }
+
+  @Test
+  void rejectsAggregateReceiptTotalAboveDecimalMaximumWhenLinesFit() {
+    ReceiptDTO request = request();
+    request.setLines(List.of(
+        line("48.1", "99999999.9999", "4"),
+        line("48.1", "99999999.9999", "4")));
+    stubReceiptCreationPrerequisites();
+    stubCalculatedLineAmounts();
+
+    ValidationRequestException exception =
+        assertThrows(ValidationRequestException.class, () -> service.issueReceipt(request));
+
+    assertTrue(exception.getDetail().contains("Receipt total"));
+    verifyNoInteractions(persistenceService);
+  }
+
+  @Test
+  void rejectsAggregateReceiptSubtotalAboveDecimalMaximumWhenLinesFit() {
+    ReceiptDTO request = request();
+    request.setLines(List.of(
+        line("50", "99999999.9999", "4"),
+        line("50", "99999999.9999", "4")));
+    stubReceiptCreationPrerequisites();
+    stubCalculatedLineAmounts();
+
+    ValidationRequestException exception =
+        assertThrows(ValidationRequestException.class, () -> service.issueReceipt(request));
+
+    assertTrue(exception.getDetail().contains("Receipt subtotal"));
+    verifyNoInteractions(persistenceService);
   }
 
   @Test
@@ -247,6 +318,22 @@ class ReceiptServiceImplTest {
       request.getCancellationIdempotencyRecord().setRequestHash(invocation.getArgument(2));
       return null;
     }).when(receiptMapper).updateCancelReceiptRequest(any(), any(), any());
+  }
+
+  private void stubReceiptCreationPrerequisites() {
+    when(idempotencyReader.findReceipt(any(), any(), any())).thenReturn(Optional.empty());
+    when(accountServiceClient.checkOrganizationProductEligibility(any(), any()))
+        .thenReturn(new OrganizationAbilitationDTO(ORG, true, true));
+  }
+
+  private void stubCalculatedLineAmounts() {
+    doAnswer(invocation -> {
+      ReceiptLineDTO target = invocation.getArgument(0);
+      target.setSubtotal(invocation.getArgument(1));
+      target.setVatAmount(invocation.getArgument(2));
+      target.setTotal(invocation.getArgument(3));
+      return null;
+    }).when(receiptMapper).valorizeCalculateValues(any(), any(), any(), any());
   }
 
   private static ReceiptDTO originalReceipt(ReceiptType type) {

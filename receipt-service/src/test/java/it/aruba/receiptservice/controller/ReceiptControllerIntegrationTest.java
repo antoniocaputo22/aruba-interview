@@ -69,6 +69,8 @@ class ReceiptControllerIntegrationTest {
         .andReturn();
 
     JsonNode response = objectMapper.readTree(result.getResponse().getContentAsString());
+    assertThat(response.has("creationIdempotencyRecord")).isFalse();
+    assertThat(response.has("cancellationIdempotencyRecord")).isFalse();
     assertThat(response.get("receiptNumber").asLong()).isEqualTo(1);
     assertThat(response.get("subtotal").decimalValue()).isEqualByComparingTo("20.00");
     assertThat(response.get("vatTotal").decimalValue()).isEqualByComparingTo("4.40");
@@ -91,6 +93,13 @@ class ReceiptControllerIntegrationTest {
         "SELECT operation_type FROM idempotency_record WHERE idempotency_key = ?",
         String.class,
         "junit-create-receipt-001")).isEqualTo("CREATE_RECEIPT");
+    JsonNode issuedPayload = readOutboxPayload(response.get("id").asText());
+    assertThat(issuedPayload.get("organizationId").asText())
+        .isEqualTo(ORGANIZATION_ID.toString());
+    assertThat(issuedPayload.get("cashRegisterId").asText()).isEqualTo("REG-JUNIT");
+    assertThat(issuedPayload.get("receiptType").asText()).isEqualTo("SALE");
+    assertThat(issuedPayload.at("/lines/0/description").asText()).isEqualTo("JUnit service");
+    assertNoInternalIdempotencyData(issuedPayload, "junit-create-receipt-001");
 
     JsonNode retry = objectMapper.readTree(
         mockMvc.perform(post("/receipts")
@@ -229,5 +238,29 @@ class ReceiptControllerIntegrationTest {
         "SELECT event_type FROM outbox_event WHERE aggregate_id = ?",
         String.class,
         cancellationId.toString())).isEqualTo("RECEIPT_CANCELLED");
+    JsonNode cancelledPayload = readOutboxPayload(cancellationId.toString());
+    assertThat(cancelledPayload.get("receiptType").asText()).isEqualTo("CANCELLATION");
+    assertThat(cancelledPayload.get("originalReceiptId").asText())
+        .isEqualTo(originalId.toString());
+    assertThat(cancelledPayload.get("total").decimalValue())
+        .isEqualByComparingTo("-24.40");
+    assertNoInternalIdempotencyData(cancelledPayload, "junit-cancel-receipt-001");
+  }
+
+  private JsonNode readOutboxPayload(String aggregateId) throws Exception {
+    String payload =
+        jdbcTemplate.queryForObject(
+            "SELECT CAST(payload AS VARCHAR) FROM outbox_event WHERE aggregate_id = ?",
+            String.class,
+            aggregateId);
+    return objectMapper.readTree(payload);
+  }
+
+  private void assertNoInternalIdempotencyData(JsonNode payload, String idempotencyKey) {
+    assertThat(payload.has("creationIdempotencyRecord")).isFalse();
+    assertThat(payload.has("cancellationIdempotencyRecord")).isFalse();
+    assertThat(payload.has("idempotencyKey")).isFalse();
+    assertThat(payload.has("requestHash")).isFalse();
+    assertThat(payload.toString()).doesNotContain(idempotencyKey, "requestHash");
   }
 }

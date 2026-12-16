@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import it.aruba.receiptservice.exception.ValidationRequestException;
 import it.aruba.receiptservice.mapper.ProblemDetailMapper;
 import it.aruba.receiptservice.model.ProblemDetails;
 import it.aruba.receiptservice.model.ValidationError;
@@ -141,6 +142,29 @@ class ValidationExceptionHandlerTest {
 
     assertBadRequest(response, 1);
     verify(problemDetailMapper).toValidationError(exception);
+  }
+
+  @Test
+  void handleCalculatedAmountValidationExceptionAsBadRequest() {
+    ValidationRequestException exception =
+        new ValidationRequestException("Receipt total exceeds the supported value.");
+    when(request.getRequestURI()).thenReturn("/api/v1/receipts");
+    prepareProblemDetails();
+
+    ResponseEntity<ProblemDetails> response =
+        handler.handleValidationRequestException(exception, request);
+
+    assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+    assertSame(problemDetails, response.getBody());
+    verify(problemDetailMapper)
+        .toProblemDetails(
+            eq("Invalid Request"),
+            eq("Receipt total exceeds the supported value."),
+            eq(HttpStatus.BAD_REQUEST.value()),
+            eq("https://example.com/invalid-request"),
+            eq("/api/v1/receipts"),
+            eq("no-trace"),
+            eq(List.of()));
   }
 
   private void prepareProblemDetails() {

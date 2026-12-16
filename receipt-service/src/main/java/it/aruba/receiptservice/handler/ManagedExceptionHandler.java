@@ -75,12 +75,12 @@ public class ManagedExceptionHandler {
         problemDetailMapper.toProblemDetails(
             "Entity not enabled",
             e.getDetail(),
-            HttpStatus.CONFLICT.value(),
+            HttpStatus.FORBIDDEN.value(),
             "https://example.com/entity-not-enabled",
             request.getRequestURI(),
             traceId,
             null);
-    return ResponseEntity.status(HttpStatus.CONFLICT).body(problemDetails);
+    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problemDetails);
   }
 
   private static String getTraceId() {
