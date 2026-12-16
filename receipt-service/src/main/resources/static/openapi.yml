@@ -6,7 +6,7 @@ info:
     REST API for issuing, retrieving, and cancelling commercial receipts for
     customer organizations.
 servers:
-  - url: /api/v1
+  - url: /receipt-service/api/v1
     description: Receipt Service API v1
 tags:
   - name: Receipts
@@ -67,7 +67,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+              example: /receipt-service/api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
           content:
             application/json:
               schema:
@@ -202,7 +202,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1
+              example: /receipt-service/api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1
           content:
             application/json:
               schema:
@@ -316,7 +316,7 @@ components:
                 title: Invalid request
                 status: 400
                 detail: One or more request values are invalid.
-                instance: /api/v1/receipts
+                instance: /receipt-service/api/v1/receipts
                 traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
                 validationErrors:
                   - field: lines[0].vatRate
@@ -332,7 +332,7 @@ components:
                 title: Invalid request
                 status: 400
                 detail: The receipt identifier must be a valid UUID.
-                instance: /api/v1/receipts/not-a-uuid
+                instance: /receipt-service/api/v1/receipts/not-a-uuid
                 traceId: 4e20d5e6-32fe-45c7-a63d-bc1dbefc0c6a
     Forbidden:
       description: The organization is suspended or not enabled for SCONTRINA.
@@ -345,7 +345,7 @@ components:
             title: Organization not eligible
             status: 403
             detail: The organization is suspended or is not enabled for the SCONTRINA product.
-            instance: /api/v1/receipts
+            instance: /receipt-service/api/v1/receipts
             traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
     NotFound:
       description: The requested receipt does not exist.
@@ -358,7 +358,7 @@ components:
             title: Receipt not found
             status: 404
             detail: The requested receipt was not found.
-            instance: /api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
+            instance: /receipt-service/api/v1/receipts/3e2e5b0b-6c87-4cc6-9b8d-a1c9a9e6b42f
             traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
     Conflict:
       description: >-
@@ -373,7 +373,7 @@ components:
             title: Idempotency key conflict
             status: 409
             detail: The Idempotency-Key has already been used with different request content.
-            instance: /api/v1/receipts
+            instance: /receipt-service/api/v1/receipts
             traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
     InternalServerError:
       description: An unexpected internal error occurred.
@@ -386,7 +386,7 @@ components:
             title: Internal server error
             status: 500
             detail: An unexpected internal error prevented the operation from completing.
-            instance: /api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1/cancellation
+            instance: /receipt-service/api/v1/receipts/a4e8b21d-6d18-4dc7-96b4-b9e728b6e8e1/cancellation
             traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
     ServiceUnavailable:
       description: >-
@@ -401,7 +401,7 @@ components:
             title: Service unavailable
             status: 503
             detail: Account-Service is unavailable and organization eligibility could not be verified.
-            instance: /api/v1/receipts
+            instance: /receipt-service/api/v1/receipts
             traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
   schemas:
     CreateReceiptRequest:

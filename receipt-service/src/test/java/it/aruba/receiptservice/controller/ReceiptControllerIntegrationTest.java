@@ -15,6 +15,7 @@ import it.aruba.receiptservice.client.AccountServiceClient;
 import it.aruba.receiptservice.dto.OrganizationAbilitationDTO;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import java.net.URI;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -32,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 @ActiveProfiles("junit")
 @Transactional
 class ReceiptControllerIntegrationTest {
+  private static final String API_BASE_PATH = "/receipt-service/api/v1";
   private static final UUID ORGANIZATION_ID =
       UUID.fromString("f04f0040-5782-4c79-8b64-52406c1a8b2b");
   private static final String VALID_RECEIPT_REQUEST = """
@@ -60,7 +63,7 @@ class ReceiptControllerIntegrationTest {
     when(accountServiceClient.checkOrganizationProductEligibility(any(), eq("SCONTRINA")))
         .thenReturn(new OrganizationAbilitationDTO(ORGANIZATION_ID, true, true));
 
-    MvcResult result = mockMvc.perform(post("/receipts")
+    MvcResult result = mockMvc.perform(apiPost("/receipts")
             .header("Idempotency-Key", "junit-create-receipt-001")
             .contentType("application/json")
             .content(VALID_RECEIPT_REQUEST))
@@ -69,6 +72,9 @@ class ReceiptControllerIntegrationTest {
         .andReturn();
 
     JsonNode response = objectMapper.readTree(result.getResponse().getContentAsString());
+    UUID receiptId = UUID.fromString(response.get("id").asText());
+    assertThat(URI.create(result.getResponse().getHeader("Location")).getPath())
+        .isEqualTo(API_BASE_PATH + "/receipts/" + receiptId);
     assertThat(response.has("creationIdempotencyRecord")).isFalse();
     assertThat(response.has("cancellationIdempotencyRecord")).isFalse();
     assertThat(response.get("receiptNumber").asLong()).isEqualTo(1);
@@ -102,7 +108,7 @@ class ReceiptControllerIntegrationTest {
     assertNoInternalIdempotencyData(issuedPayload, "junit-create-receipt-001");
 
     JsonNode retry = objectMapper.readTree(
-        mockMvc.perform(post("/receipts")
+        mockMvc.perform(apiPost("/receipts")
                 .header("Idempotency-Key", "junit-create-receipt-001")
                 .contentType("application/json")
                 .content(VALID_RECEIPT_REQUEST))
@@ -110,7 +116,7 @@ class ReceiptControllerIntegrationTest {
             .andReturn().getResponse().getContentAsString());
     assertThat(retry.get("id").asText()).isEqualTo(response.get("id").asText());
 
-    mockMvc.perform(post("/receipts")
+    mockMvc.perform(apiPost("/receipts")
             .header("Idempotency-Key", "junit-create-receipt-001")
             .contentType("application/json")
             .content(VALID_RECEIPT_REQUEST.replace("JUnit Customer", "Different Customer")))
@@ -125,17 +131,17 @@ class ReceiptControllerIntegrationTest {
   void returnsNotFoundForMissingReceiptAndCancellationTarget() throws Exception {
     UUID missingId = UUID.randomUUID();
 
-    mockMvc.perform(get("/receipts/{id}", missingId))
+    mockMvc.perform(apiGet("/receipts/" + missingId))
         .andExpect(status().isNotFound());
 
-    mockMvc.perform(post("/receipts/{id}/cancellation", missingId)
+    mockMvc.perform(apiPost("/receipts/" + missingId + "/cancellation")
             .header("Idempotency-Key", "junit-missing-cancel-001"))
         .andExpect(status().isNotFound());
   }
 
   @Test
   void requiresIdempotencyKeyForIssuanceAndCancellation() throws Exception {
-    mockMvc.perform(post("/receipts")
+    mockMvc.perform(apiPost("/receipts")
             .contentType("application/json")
             .content(VALID_RECEIPT_REQUEST))
         .andExpect(status().isBadRequest());
@@ -151,7 +157,7 @@ class ReceiptControllerIntegrationTest {
     when(accountServiceClient.checkOrganizationProductEligibility(any(), eq("SCONTRINA")))
         .thenReturn(new OrganizationAbilitationDTO(ORGANIZATION_ID, true, true));
 
-    MvcResult issuedResult = mockMvc.perform(post("/receipts")
+    MvcResult issuedResult = mockMvc.perform(apiPost("/receipts")
             .header("Idempotency-Key", "junit-cancel-create-001")
             .contentType("application/json")
             .content("""
@@ -176,13 +182,15 @@ class ReceiptControllerIntegrationTest {
 
     entityManager.flush();
     entityManager.clear();
-    MvcResult canceledResult = mockMvc.perform(post("/receipts/{id}/cancellation", originalId)
+    MvcResult canceledResult = mockMvc.perform(apiPost("/receipts/" + originalId + "/cancellation")
             .header("Idempotency-Key", "junit-cancel-receipt-001"))
         .andExpect(status().isCreated())
         .andExpect(header().exists("Location"))
         .andReturn();
     JsonNode cancellation = objectMapper.readTree(canceledResult.getResponse().getContentAsString());
     UUID cancellationId = UUID.fromString(cancellation.get("id").asText());
+    assertThat(URI.create(canceledResult.getResponse().getHeader("Location")).getPath())
+        .isEqualTo(API_BASE_PATH + "/receipts/" + cancellationId);
     assertThat(cancellation.get("receiptType").asText()).isEqualTo("CANCELLATION");
     assertThat(cancellation.get("originalReceiptId").asText()).isEqualTo(originalId.toString());
     assertThat(cancellation.get("receiptNumber").asLong()).isEqualTo(2);
@@ -199,7 +207,7 @@ class ReceiptControllerIntegrationTest {
     entityManager.flush();
     entityManager.clear();
     JsonNode originalAfterCancellation = objectMapper.readTree(
-        mockMvc.perform(get("/receipts/{id}", originalId))
+        mockMvc.perform(apiGet("/receipts/" + originalId))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString());
     assertThat(originalAfterCancellation.get("total").decimalValue())
@@ -208,20 +216,20 @@ class ReceiptControllerIntegrationTest {
         .isEqualByComparingTo("2");
 
     JsonNode repeatedBySameKey = objectMapper.readTree(
-        mockMvc.perform(post("/receipts/{id}/cancellation", originalId)
+        mockMvc.perform(apiPost("/receipts/" + originalId + "/cancellation")
                 .header("Idempotency-Key", "junit-cancel-receipt-001"))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString());
     assertThat(repeatedBySameKey.get("id").asText()).isEqualTo(cancellationId.toString());
 
     JsonNode repeatedByNewKey = objectMapper.readTree(
-        mockMvc.perform(post("/receipts/{id}/cancellation", originalId)
+        mockMvc.perform(apiPost("/receipts/" + originalId + "/cancellation")
                 .header("Idempotency-Key", "junit-cancel-receipt-002"))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString());
     assertThat(repeatedByNewKey.get("id").asText()).isEqualTo(cancellationId.toString());
 
-    mockMvc.perform(post("/receipts/{id}/cancellation", cancellationId)
+    mockMvc.perform(apiPost("/receipts/" + cancellationId + "/cancellation")
             .header("Idempotency-Key", "junit-cancel-cancellation-001"))
         .andExpect(status().isConflict());
 
@@ -254,6 +262,18 @@ class ReceiptControllerIntegrationTest {
             String.class,
             aggregateId);
     return objectMapper.readTree(payload);
+  }
+
+  private MockHttpServletRequestBuilder apiPost(String servletPath) {
+    return post(API_BASE_PATH + servletPath)
+        .contextPath(API_BASE_PATH)
+        .servletPath(servletPath);
+  }
+
+  private MockHttpServletRequestBuilder apiGet(String servletPath) {
+    return get(API_BASE_PATH + servletPath)
+        .contextPath(API_BASE_PATH)
+        .servletPath(servletPath);
   }
 
   private void assertNoInternalIdempotencyData(JsonNode payload, String idempotencyKey) {

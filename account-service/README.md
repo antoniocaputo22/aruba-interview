@@ -165,9 +165,9 @@ mvn spring-boot:run
 
 Con la configurazione predefinita:
 
-- API: `http://localhost:8080/api/v1`
-- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-- Health: `http://localhost:8080/actuator/health`
+- API: `http://localhost:8080/account-service/api/v1`
+- Swagger UI: `http://localhost:8080/account-service/api/v1/swagger-ui/index.html`
+- Health: `http://localhost:8080/account-service/api/v1/actuator/health`
 
 Il contratto OpenAPI è disponibile anche in `src/main/resources/static/openapi.yml`.
 

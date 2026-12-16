@@ -12,7 +12,15 @@ Avvio dalla root:
 docker compose -f docker/docker-compose.yml --env-file docker/.env up --build -d
 ```
 
-PostgreSQL è disponibile su `localhost:5432`, Kafka su `localhost:9092` e Account-Service su `http://localhost:8080`. I servizi Docker usano gli hostname interni `postgres` e `kafka:29092`.
+MySQL è disponibile su `localhost:3306` e Kafka su `localhost:9092`. Gli endpoint locali sono:
+
+- Account-Service API: `http://localhost:8080/account-service/api/v1`
+- Receipt-Service API: `http://localhost:8081/receipt-service/api/v1`
+- Account-Service Swagger UI: `http://localhost:8080/account-service/api/v1/swagger-ui/index.html`
+- Receipt-Service Swagger UI: `http://localhost:8081/receipt-service/api/v1/swagger-ui/index.html`
+- Health: append `/actuator/health` to either service API prefix.
+
+I servizi Docker si raggiungono tramite gli hostname interni `mysql`, `kafka:29092` e `account-service:8080`.
 
 Arresto:
 
@@ -20,6 +28,4 @@ Arresto:
 docker compose -f docker/docker-compose.yml --env-file docker/.env down
 ```
 
-I dati di PostgreSQL e Kafka restano nei volumi Compose; `down -v` li elimina.
-
-Nel checkout attuale non è presente il progetto Receipt-Service (né sorgenti, POM o configurazioni applicative). Il servizio e il riferimento al relativo Dockerfile sono predisposti, ma Compose non potrà avviare l'intero stack finché il progetto non verrà aggiunto; non è stato creato un placeholder.
+I dati di MySQL e Kafka restano nei volumi Compose; `down -v` li elimina.

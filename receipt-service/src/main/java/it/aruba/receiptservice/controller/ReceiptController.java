@@ -31,7 +31,7 @@ public class ReceiptController implements ReceiptsApi {
 
     URI location =
         ServletUriComponentsBuilder.fromCurrentContextPath()
-            .path("/api/v1/receipts/{id}")
+            .path("/receipts/{id}")
             .buildAndExpand(response.getId())
             .toUri();
     return ResponseEntity.created(location).body(response);

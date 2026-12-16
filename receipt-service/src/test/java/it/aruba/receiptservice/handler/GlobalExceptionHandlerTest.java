@@ -35,13 +35,13 @@ class GlobalExceptionHandlerTest {
   void handleRuntimeExceptionReturnsInternalServerErrorProblemDetails() {
     RuntimeException exception = new IllegalStateException("internal detail");
     ProblemDetails problemDetails = new ProblemDetails();
-    when(request.getRequestURI()).thenReturn("/api/v1/products");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/products");
     when(problemDetailMapper.toProblemDetails(
             "Internal Server Error",
             "An error occurred while processing the request.",
             HttpStatus.INTERNAL_SERVER_ERROR.value(),
             "https://example.com/internal-server-error",
-            "/api/v1/products",
+            "/receipt-service/api/v1/products",
             "no-trace",
             null))
         .thenReturn(problemDetails);
@@ -56,7 +56,7 @@ class GlobalExceptionHandlerTest {
             "An error occurred while processing the request.",
             500,
             "https://example.com/internal-server-error",
-            "/api/v1/products",
+            "/receipt-service/api/v1/products",
             "no-trace",
             null);
   }
@@ -64,7 +64,7 @@ class GlobalExceptionHandlerTest {
   @Test
   void handleRuntimeExceptionPropagatesTraceIdFromMdc() {
     MDC.put("traceId", "trace-123");
-    when(request.getRequestURI()).thenReturn("/api/v1/products");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/products");
 
     handler.handleRuntimeException(new RuntimeException("failure"), request);
 
@@ -74,7 +74,7 @@ class GlobalExceptionHandlerTest {
             "An error occurred while processing the request.",
             500,
             "https://example.com/internal-server-error",
-            "/api/v1/products",
+            "/receipt-service/api/v1/products",
             "trace-123",
             null);
   }

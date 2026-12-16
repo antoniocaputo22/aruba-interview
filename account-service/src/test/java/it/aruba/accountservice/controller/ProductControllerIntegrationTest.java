@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class ProductControllerIntegrationTest {
 
-  private static final String API_BASE_PATH = "/api/v1";
+  private static final String API_BASE_PATH = "/account-service/api/v1";
   private static final String PRODUCTS_ENDPOINT = API_BASE_PATH + "/products";
   private static final String PROBLEM_JSON = "application/problem+json";
 

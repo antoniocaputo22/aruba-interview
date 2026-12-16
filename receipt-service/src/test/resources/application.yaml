@@ -17,3 +17,13 @@ configuration:
   services:
     account:
       base-url: http://localhost:8080
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Receipt Service API
+        url: /openapi.yml
+    disable-swagger-default-url: true
+
+server:
+  servlet:
+    context-path: /receipt-service/api/v1

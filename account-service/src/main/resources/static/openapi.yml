@@ -6,7 +6,7 @@ info:
     REST API for managing organizations, products, and organization-product
     assignments.
 servers:
-  - url: /api/v1
+  - url: /account-service/api/v1
     description: Account Service API v1
 tags:
   - name: Organizations
@@ -46,7 +46,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+              example: /account-service/api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
           content:
             application/json:
               schema:
@@ -393,7 +393,7 @@ paths:
               schema:
                 type: string
                 format: uri-reference
-              example: /api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
+              example: /account-service/api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
           content:
             application/json:
               schema:
@@ -619,7 +619,7 @@ components:
                 title: Invalid request
                 status: 400
                 detail: One or more request values are invalid.
-                instance: /api/v1/organizations
+                instance: /account-service/api/v1/organizations
                 traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
                 validationErrors:
                   - field: identifier
@@ -639,7 +639,7 @@ components:
                 title: Resource not found
                 status: 404
                 detail: The requested resource was not found.
-                instance: /api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
+                instance: /account-service/api/v1/organizations/1d8f6e1b-97fd-4f4d-8db7-9c2e9be98710
                 traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
     Conflict:
       description: The request conflicts with the current resource state or a uniqueness constraint.
@@ -655,7 +655,7 @@ components:
                 title: Conflict
                 status: 409
                 detail: The requested operation conflicts with the current state.
-                instance: /api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
+                instance: /account-service/api/v1/products/8f49f534-3e89-40f3-9359-c731b40d6554
                 traceId: 7c5b531b-82a8-47fc-9b5b-1e9b65aa4d5e
   schemas:
     OrganizationStatus:

@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class OrganizationProductControllerIntegrationTest {
 
-  private static final String API_BASE_PATH = "/api/v1";
+  private static final String API_BASE_PATH = "/account-service/api/v1";
   private static final String ORGANIZATIONS_ENDPOINT = API_BASE_PATH + "/organizations";
   private static final String PRODUCTS_ENDPOINT = API_BASE_PATH + "/products";
   private static final UUID ORGANIZATION_ID =

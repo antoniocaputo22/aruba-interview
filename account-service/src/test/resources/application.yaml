@@ -5,6 +5,17 @@ spring:
   liquibase:
     change-log: classpath:/db/changelog/db.changelog-master.xml
 
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Account Service API
+        url: /openapi.yml
+    disable-swagger-default-url: true
+
+server:
+  servlet:
+    context-path: /account-service/api/v1
+
 configuration:
   kafka:
     topics:

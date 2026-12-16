@@ -35,7 +35,9 @@ spring:
 
 springdoc:
   swagger-ui:
-    url: openapi.yml
+    urls:
+      - name: Account Service API
+        url: /openapi.yml
     disable-swagger-default-url: true
 
 logbook:
@@ -65,5 +67,5 @@ management:
         include: health,info,mappings
 server:
   servlet:
-    context-path: /api/v1
+    context-path: /account-service/api/v1
   port: ${SERVER_PORT:8080}

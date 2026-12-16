@@ -41,13 +41,13 @@ class ManagedExceptionHandlerTest {
     EntityAlreadyExistException exception =
         new EntityAlreadyExistException(EntitiesException.ORGANIZATION, existingId);
     ProblemDetails problemDetails = new ProblemDetails();
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/account-service/api/v1/organizations");
     when(problemDetailMapper.toProblemDetails(
             "Entity Already Exists",
             "The entity Organization with id %s already exists.".formatted(existingId),
             HttpStatus.CONFLICT.value(),
             "https://example.com/entity-already-exists",
-            "/api/v1/organizations",
+            "/account-service/api/v1/organizations",
             "no-trace",
             null))
         .thenReturn(problemDetails);
@@ -64,7 +64,7 @@ class ManagedExceptionHandlerTest {
             "The entity Organization with id %s already exists.".formatted(existingId),
             HttpStatus.CONFLICT.value(),
             "https://example.com/entity-already-exists",
-            "/api/v1/organizations",
+            "/account-service/api/v1/organizations",
             "no-trace",
             null);
   }
@@ -75,7 +75,7 @@ class ManagedExceptionHandlerTest {
     EntityAlreadyExistException exception =
         new EntityAlreadyExistException(EntitiesException.PRODUCT, existingId);
     MDC.put("traceId", "trace-123");
-    when(request.getRequestURI()).thenReturn("/api/v1/products");
+    when(request.getRequestURI()).thenReturn("/account-service/api/v1/products");
 
     handler.handleEntityAlreadyExistException(exception, request);
 
@@ -85,7 +85,7 @@ class ManagedExceptionHandlerTest {
             "The entity Product with id %s already exists.".formatted(existingId),
             HttpStatus.CONFLICT.value(),
             "https://example.com/entity-already-exists",
-            "/api/v1/products",
+            "/account-service/api/v1/products",
             "trace-123",
             null);
   }

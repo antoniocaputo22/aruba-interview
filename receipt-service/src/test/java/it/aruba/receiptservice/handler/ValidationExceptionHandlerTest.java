@@ -59,7 +59,7 @@ class ValidationExceptionHandlerTest {
     BindingResult bindingResult = org.mockito.Mockito.mock(BindingResult.class);
     MethodArgumentNotValidException exception =
         org.mockito.Mockito.mock(MethodArgumentNotValidException.class);
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/organizations");
     when(exception.getBindingResult()).thenReturn(bindingResult);
     when(bindingResult.getFieldErrors()).thenReturn(List.of(fieldError));
     when(bindingResult.getGlobalErrors()).thenReturn(List.of(globalError));
@@ -83,7 +83,7 @@ class ValidationExceptionHandlerTest {
         org.mockito.Mockito.mock(org.springframework.context.MessageSourceResolvable.class);
     HandlerMethodValidationException exception =
         org.mockito.Mockito.mock(HandlerMethodValidationException.class);
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/organizations");
     when(exception.getParameterValidationResults()).thenReturn(List.of(validationResult));
     when(validationResult.getResolvableErrors()).thenReturn(List.of(validationError));
     prepareProblemDetails();
@@ -103,7 +103,7 @@ class ValidationExceptionHandlerTest {
     ConstraintViolation<Object> violation = org.mockito.Mockito.mock(ConstraintViolation.class);
     ConstraintViolationException exception =
         new ConstraintViolationException("invalid", Set.of(violation));
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/organizations");
     prepareProblemDetails();
     when(problemDetailMapper.toValidationError(violation)).thenReturn(new ValidationError());
 
@@ -118,7 +118,7 @@ class ValidationExceptionHandlerTest {
   void handleMethodArgumentTypeMismatchExceptionMapsSingleError() {
     MethodArgumentTypeMismatchException exception =
         org.mockito.Mockito.mock(MethodArgumentTypeMismatchException.class);
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/organizations");
     prepareProblemDetails();
     when(problemDetailMapper.toValidationError(exception)).thenReturn(new ValidationError());
 
@@ -133,7 +133,7 @@ class ValidationExceptionHandlerTest {
   void handleMissingServletRequestParameterExceptionMapsSingleError() {
     MissingServletRequestParameterException exception =
         org.mockito.Mockito.mock(MissingServletRequestParameterException.class);
-    when(request.getRequestURI()).thenReturn("/api/v1/organizations");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/organizations");
     prepareProblemDetails();
     when(problemDetailMapper.toValidationError(exception)).thenReturn(new ValidationError());
 
@@ -148,7 +148,7 @@ class ValidationExceptionHandlerTest {
   void handleCalculatedAmountValidationExceptionAsBadRequest() {
     ValidationRequestException exception =
         new ValidationRequestException("Receipt total exceeds the supported value.");
-    when(request.getRequestURI()).thenReturn("/api/v1/receipts");
+    when(request.getRequestURI()).thenReturn("/receipt-service/api/v1/receipts");
     prepareProblemDetails();
 
     ResponseEntity<ProblemDetails> response =
@@ -162,7 +162,7 @@ class ValidationExceptionHandlerTest {
             eq("Receipt total exceeds the supported value."),
             eq(HttpStatus.BAD_REQUEST.value()),
             eq("https://example.com/invalid-request"),
-            eq("/api/v1/receipts"),
+            eq("/receipt-service/api/v1/receipts"),
             eq("no-trace"),
             eq(List.of()));
   }
@@ -183,7 +183,7 @@ class ValidationExceptionHandlerTest {
             eq("One or more request values are invalid."),
             eq(HttpStatus.BAD_REQUEST.value()),
             eq("https://example.com/invalid-request"),
-            eq("/api/v1/organizations"),
+            eq("/receipt-service/api/v1/organizations"),
             eq("no-trace"),
             argThat((List<ValidationError> errors) -> errors.size() == validationErrorCount));
   }

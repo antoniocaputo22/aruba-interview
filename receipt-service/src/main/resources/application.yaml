@@ -34,9 +34,15 @@ configuration:
   services:
     account:
       base-url: ${ACCOUNT_SERVICE_URL:http://localhost:8080}
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Receipt Service API
+        url: /openapi.yml
+    disable-swagger-default-url: true
 server:
   servlet:
-    context-path: /api/v1
+    context-path: /receipt-service/api/v1
   port: ${SERVER_PORT:8081}
 
 logbook:

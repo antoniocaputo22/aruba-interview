@@ -14,7 +14,7 @@ public class AccountClientConfiguration {
       @Value("${configuration.services.account.base-url}") String baseUrl) {
 
     ApiClient apiClient = new ApiClient();
-    apiClient.setBasePath(baseUrl + "/api/v1");
+    apiClient.setBasePath(baseUrl + "/account-service/api/v1");
 
     return apiClient;
   }

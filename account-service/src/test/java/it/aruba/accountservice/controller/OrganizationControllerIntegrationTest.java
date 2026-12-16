@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class OrganizationControllerIntegrationTest {
 
-  private static final String API_BASE_PATH = "/api/v1";
+  private static final String API_BASE_PATH = "/account-service/api/v1";
   private static final String ORGANIZATIONS_ENDPOINT = API_BASE_PATH + "/organizations";
   private static final String PROBLEM_JSON = "application/problem+json";
   private static final String DUPLICATE_IDENTIFIER = "IT-ORG-JUNIT-DUPLICATE";
